@@ -1,0 +1,62 @@
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one
+  or more contributor license agreements.  See the NOTICE file
+  distributed with this work for additional information
+  regarding copyright ownership.  The ASF licenses this file
+  to you under the Apache License, Version 2.0 (the
+  "License"); you may not use this file except in compliance
+  with the License.  You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
+-->
+# Worklog for the Lance ManifestStore PoC
+
+This log is append-only. Each completed item should capture what was finished, what files were touched, and what remains open for the next agent.
+
+## 2026-05-14
+
+### Task T1 completed: repository baseline and traceability bootstrap
+
+Status:
+
+```text
+done
+```
+
+What was completed:
+
+- created an in-repo design directory for the Lance ManifestStore PoC
+- normalized the external Chinese source material into English working documents
+- recorded the first code entry points for the current Lance integration
+- created a dedicated feature branch for incremental follow-up work
+
+Files introduced:
+
+```text
+design-docs/lance-manifeststore-poc/README.md
+design-docs/lance-manifeststore-poc/requirements.md
+design-docs/lance-manifeststore-poc/design.md
+design-docs/lance-manifeststore-poc/implementation-guide.md
+design-docs/lance-manifeststore-poc/task-breakdown.md
+design-docs/lance-manifeststore-poc/worklog.md
+```
+
+Verification:
+
+```text
+Confirmed the current Lance-related entry points in lance-common and lance-rest-server.
+Confirmed the repository is working on feature/lance-manifeststore-poc-bootstrap.
+```
+
+Next recommended task:
+
+```text
+T2: add WSL bootstrap instructions and local environment scripts for repeatable setup.
+```
