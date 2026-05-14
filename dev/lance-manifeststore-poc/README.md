@@ -22,9 +22,13 @@ This directory contains the local environment bootstrap assets for developing th
 
 ## Current Local Observation
 
-As of 2026-05-14, the local preflight check indicates that WSL does not yet have an installed Linux distribution. The next required step on Windows is to install Ubuntu for WSL before the in-repo bootstrap script can run.
+As of 2026-05-14, the WSL bootstrap has progressed beyond the initial preflight stage:
 
-This is consistent with the project guidance in `docs/how-to-build.md`, which already recommends WSL for Windows-based Gravitino development.
+- a new Ubuntu 22.04 distro named `gravitino-ubuntu2204` has been installed
+- the in-repo bootstrap script has completed successfully inside that distro
+- the remaining blocker is Gradle plugin implementation artifact downloads in the current network path
+
+This still aligns with the project guidance in `docs/how-to-build.md`, which recommends WSL for Windows-based Gravitino development.
 
 ## Recommended Setup Path
 
@@ -32,18 +36,20 @@ This is consistent with the project guidance in `docs/how-to-build.md`, which al
 
 Run the following in an elevated Windows terminal:
 
+Recommended command:
+
 ```powershell
-wsl --install -d Ubuntu-22.04
+wsl --install Ubuntu-22.04 --name gravitino-ubuntu2204 --web-download --no-launch
 ```
 
-Then reboot if Windows asks for it, launch Ubuntu once, and finish the Linux user initialization.
+If the default `Ubuntu-22.04` distro name is already occupied by a stale entry on the machine, use the custom distro name shown above to avoid the collision.
 
 ### 2. Run the repository bootstrap inside WSL
 
 After Ubuntu is ready, run:
 
 ```powershell
-wsl -d Ubuntu-22.04 bash -lc "cd /mnt/d/project/gravitino && bash dev/lance-manifeststore-poc/bootstrap-wsl.sh"
+wsl -d gravitino-ubuntu2204 bash -lc "cd /mnt/d/project/gravitino && bash dev/lance-manifeststore-poc/bootstrap-wsl.sh"
 ```
 
 ### 3. Verify the toolchain
@@ -55,6 +61,13 @@ cd /mnt/d/project/gravitino
 bash dev/lance-manifeststore-poc/verify-wsl-env.sh
 ./gradlew javaToolchains
 ```
+
+## Current Verification Status
+
+- The WSL distro `gravitino-ubuntu2204` has been installed successfully.
+- The repository bootstrap script has completed successfully inside that distro.
+- `verify-wsl-env.sh` passes.
+- Full Gradle verification is still blocked by plugin implementation artifact downloads in the current network path. See `dev/lance-manifeststore-poc/gradle-plugin-diagnostics.md`.
 
 ## What the Bootstrap Script Configures
 

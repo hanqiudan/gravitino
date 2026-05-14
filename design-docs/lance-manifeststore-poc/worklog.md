@@ -131,3 +131,51 @@ Next recommended task:
 ```text
 Resolve the host-level WSL distro inconsistency, then run bootstrap-wsl.sh inside the working Ubuntu distro.
 ```
+
+### Task T2 partially completed: WSL distro installed and bootstrap executed
+
+Status:
+
+```text
+partially_done
+```
+
+What was completed:
+
+- installed a new Ubuntu 22.04 distro with the name `gravitino-ubuntu2204`
+- confirmed WSL entry works inside the installation context
+- ran `dev/lance-manifeststore-poc/bootstrap-wsl.sh` successfully
+- installed Java 17, Python 3.10, git, curl, and common build tools
+- ran `dev/lance-manifeststore-poc/verify-wsl-env.sh` successfully
+
+Files introduced:
+
+```text
+dev/lance-manifeststore-poc/gradle-plugin-diagnostics.md
+```
+
+Repository changes:
+
+```text
+settings.gradle.kts
+```
+
+Verification:
+
+```text
+WSL shell entered successfully in distro gravitino-ubuntu2204.
+Bootstrap script completed successfully.
+verify-wsl-env.sh reported the environment as ready.
+```
+
+Open blocker:
+
+```text
+./gradlew javaToolchains still fails during root-project plugin resolution because some plugin implementation artifact paths under plugins.gradle.org hit TLS EOF in the current network path.
+```
+
+Next recommended task:
+
+```text
+Stabilize Gradle plugin artifact downloads in WSL, then finish repository-level build verification and continue with PoC catalog and sample table preparation.
+```
