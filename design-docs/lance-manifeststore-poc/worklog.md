@@ -60,3 +60,39 @@ Next recommended task:
 ```text
 T2: add WSL bootstrap instructions and local environment scripts for repeatable setup.
 ```
+
+### Bootstrap milestone completed: WSL bootstrap assets prepared
+
+Status:
+
+```text
+done
+```
+
+What was completed:
+
+- added an in-repo WSL setup guide for the PoC
+- added a bootstrap script to install the baseline Java and Python toolchain in Ubuntu WSL
+- added a verification script for follow-up agents to validate the WSL environment quickly
+- recorded the current blocker that the local machine still needs a WSL Ubuntu distribution installed
+
+Files introduced:
+
+```text
+dev/lance-manifeststore-poc/README.md
+dev/lance-manifeststore-poc/bootstrap-wsl.sh
+dev/lance-manifeststore-poc/verify-wsl-env.sh
+```
+
+Verification:
+
+```text
+Confirmed docs/how-to-build.md already recommends WSL on Windows.
+Confirmed the local machine still needs a WSL distro installation before the bootstrap script can run.
+```
+
+Next recommended task:
+
+```text
+Install Ubuntu 22.04 in WSL, run bootstrap-wsl.sh, and then continue with T2 sample catalog and table preparation.
+```

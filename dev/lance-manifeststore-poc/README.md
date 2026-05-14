@@ -1,0 +1,71 @@
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one
+  or more contributor license agreements.  See the NOTICE file
+  distributed with this work for additional information
+  regarding copyright ownership.  The ASF licenses this file
+  to you under the Apache License, Version 2.0 (the
+  "License"); you may not use this file except in compliance
+  with the License.  You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
+-->
+# WSL Bootstrap for the Lance ManifestStore PoC
+
+This directory contains the local environment bootstrap assets for developing the Lance ManifestStore PoC from Windows through WSL.
+
+## Current Local Observation
+
+As of 2026-05-14, the local preflight check indicates that WSL does not yet have an installed Linux distribution. The next required step on Windows is to install Ubuntu for WSL before the in-repo bootstrap script can run.
+
+This is consistent with the project guidance in `docs/how-to-build.md`, which already recommends WSL for Windows-based Gravitino development.
+
+## Recommended Setup Path
+
+### 1. Install Ubuntu 22.04 in WSL from Windows
+
+Run the following in an elevated Windows terminal:
+
+```powershell
+wsl --install -d Ubuntu-22.04
+```
+
+Then reboot if Windows asks for it, launch Ubuntu once, and finish the Linux user initialization.
+
+### 2. Run the repository bootstrap inside WSL
+
+After Ubuntu is ready, run:
+
+```powershell
+wsl -d Ubuntu-22.04 bash -lc "cd /mnt/d/project/gravitino && bash dev/lance-manifeststore-poc/bootstrap-wsl.sh"
+```
+
+### 3. Verify the toolchain
+
+From the WSL shell:
+
+```bash
+cd /mnt/d/project/gravitino
+bash dev/lance-manifeststore-poc/verify-wsl-env.sh
+./gradlew javaToolchains
+```
+
+## What the Bootstrap Script Configures
+
+- system packages required for a local Java and Python build flow
+- Java 17 through the Ubuntu package manager
+- common CLI tools used during Gravitino development
+- a `safe.directory` entry for the shared Windows checkout
+- reusable environment variables in `~/.bashrc`
+
+## Notes for Follow-up Work
+
+- The initial path uses `/mnt/d/project/gravitino` so Windows and WSL share the same git checkout and traceability stays in one place.
+- If filesystem performance becomes a bottleneck, a later task can move to a Linux filesystem mirror while keeping the same branch and commit discipline.
+- Docker is not installed by the bootstrap script. For integration tests, prefer Docker Desktop with WSL integration enabled, or add a dedicated Docker setup task later.
