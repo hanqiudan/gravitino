@@ -523,3 +523,57 @@ Create unit tests for ManifestStoreTableVersionService.
 Create database schema DDL for manifest_store_table_version table.
 Commit this phase as T3-Phase-1.
 ```
+
+### Task T3 completed: TableVersion data model implementation
+
+Status:
+
+```text
+done
+```
+
+What was completed (Phase 2 - Unit tests):
+
+- Created TestManifestStoreTableVersionService: Comprehensive unit tests for service
+- Added mockito-core dependency for mocking MyBatis mapper
+- Test coverage includes:
+  - Success cases: create, get, list, exists, batch, delete
+  - Idempotency: same request_id returns existing record
+  - Conflict detection: version already exists, version too low
+  - Argument validation: null/blank tableId, null/zero version, null manifestPath
+  - Auto-generated request_id when null provided
+- All 15 test cases pass successfully
+
+Files introduced:
+
+```text
+lance/lance-common/src/test/java/org/apache/gravitino/lance/common/service/TestManifestStoreTableVersionService.java
+```
+
+Files modified:
+
+```text
+lance/lance-common/build.gradle.kts (added mockito-core dependency)
+```
+
+Verification:
+
+```text
+BUILD SUCCESSFUL for :lance:lance-common:test
+All test cases pass
+```
+
+Commits made:
+
+```text
+b8ca4a103: feat(lance): solve WSL TLS issue using Aliyun Maven mirror (T2)
+a4dc9d6c5: feat(lance): add ManifestStore TableVersion data model (T3 Phase 1)
+3e081ce11: test(lance): add unit tests for ManifestStoreTableVersionService (T3 Phase 2)
+```
+
+Next recommended task:
+
+```text
+T4: Single-table version registration API.
+Implement REST API for CreateTableVersion operation.
+Create REST endpoint and request/response models.
