@@ -26,7 +26,8 @@ As of 2026-05-14, the WSL bootstrap has progressed beyond the initial preflight 
 
 - a new Ubuntu 22.04 distro named `gravitino-ubuntu2204` has been installed
 - the in-repo bootstrap script has completed successfully inside that distro
-- the remaining blocker is Gradle plugin implementation artifact downloads in the current network path
+- a Linux-side local Gradle mirror path is now in place and `help --offline` succeeds through it
+- the remaining blocker is building the runnable distribution package for the local Lance ManifestStore runtime validation
 
 This still aligns with the project guidance in `docs/how-to-build.md`, which recommends WSL for Windows-based Gravitino development.
 
@@ -68,8 +69,9 @@ bash dev/lance-manifeststore-poc/verify-wsl-env.sh
 - The repository bootstrap script has completed successfully inside that distro.
 - `verify-wsl-env.sh` passes.
 - The local PoC runtime scaffold under `dev/lance-manifeststore-poc/local-poc/` is prepared, and its shell scripts have passed `bash -n` validation in the working WSL install context.
-- A Windows-side local Gradle plugin mirror experiment has been prepared, and the latest Java TLS findings are recorded in `dev/lance-manifeststore-poc/gradle-java-tls-diagnostics.md`.
-- Full Gradle verification is still blocked by plugin implementation artifact downloads in the current network path. See `dev/lance-manifeststore-poc/gradle-plugin-diagnostics.md`.
+- The Linux-side local mirror workflow under `dev/lance-manifeststore-poc/` can seed plugin markers, plugin implementations, and extra runtime coordinates into `.tmp/gradle-plugin-repo`.
+- `./dev/lance-manifeststore-poc/run-gradle-clean-env.sh help --offline --stacktrace` succeeds inside the WSL distro `gravitino-ubuntu2204`.
+- The latest Java TLS findings are recorded in `dev/lance-manifeststore-poc/gradle-java-tls-diagnostics.md`, and the remaining work has shifted from root plugin resolution to producing the runnable distribution package for the PoC.
 
 ## What the Bootstrap Script Configures
 
@@ -100,5 +102,8 @@ These assets are ready for use once the local distribution package can be built 
 The following helper assets now exist for continuing the WSL build diagnostics:
 
 - `dev/lance-manifeststore-poc/seed-local-gradle-plugin-repo.ps1` downloads top-level Gradle plugin implementation artifacts into a local Maven-layout mirror under `.tmp/gradle-plugin-repo`
-- `dev/lance-manifeststore-poc/run-gradle-clean-env.sh` runs Gradle in WSL after clearing proxy-related environment variables and pointing `maven.repo.local` to the local mirror
+- `dev/lance-manifeststore-poc/seed-local-gradle-mirror.py` recursively mirrors the Linux-side plugin marker POMs, implementation modules, and extra Maven coordinates needed by the offline WSL build
+- `dev/lance-manifeststore-poc/offline-bootstrap-coordinates.txt` records the additional Maven coordinates discovered while pushing the WSL build forward in offline mode
+- `dev/lance-manifeststore-poc/gradle-local-mirror.init.gradle` injects the local Maven-layout mirror ahead of remote repositories for plugin resolution, buildscript resolution, and project dependency resolution
+- `dev/lance-manifeststore-poc/run-gradle-clean-env.sh` runs Gradle in WSL after clearing proxy-related environment variables and pointing both `maven.repo.local` and the init script at the local mirror
 - `dev/lance-manifeststore-poc/gradle-java-tls-diagnostics.md` records what these experiments proved and what remains blocked

@@ -288,3 +288,57 @@ Next recommended task:
 ```text
 Either force Gradle to consume a more complete local mirror ahead of remote repositories, or produce the Gravitino distribution from Windows and continue runtime validation from WSL using that package.
 ```
+
+### Task T2 continued: WSL offline Gradle bootstrap stabilized through a local mirror
+
+Status:
+
+```text
+partially_done
+```
+
+What was completed:
+
+- added a Linux-side recursive mirror helper that seeds plugin marker POMs, plugin implementation modules, and transitive Maven dependencies into `.tmp/gradle-plugin-repo`
+- added a Gradle init script that injects the local mirror ahead of remote repositories for `pluginManagement`, `buildscript`, and standard project dependency resolution
+- added a tracked coordinate list for newly discovered offline dependency gaps so later agents can append to it instead of rediscovering the same failures
+- extended the default mirror seed set to cover the `client-python` miniforge plugin path that appears during offline configuration
+- verified that `./dev/lance-manifeststore-poc/run-gradle-clean-env.sh help --offline --stacktrace` now succeeds inside the WSL distro `gravitino-ubuntu2204`
+
+Files introduced:
+
+```text
+dev/lance-manifeststore-poc/gradle-local-mirror.init.gradle
+dev/lance-manifeststore-poc/offline-bootstrap-coordinates.txt
+dev/lance-manifeststore-poc/seed-local-gradle-mirror.py
+```
+
+Repository changes:
+
+```text
+.gitignore
+dev/lance-manifeststore-poc/README.md
+dev/lance-manifeststore-poc/run-gradle-clean-env.sh
+```
+
+Verification:
+
+```text
+Validated seed-local-gradle-mirror.py with python3 -m py_compile in the WSL distro gravitino-ubuntu2204.
+Validated run-gradle-clean-env.sh with bash -n in the WSL distro gravitino-ubuntu2204.
+Executed ./dev/lance-manifeststore-poc/run-gradle-clean-env.sh help --offline --stacktrace successfully in the WSL distro gravitino-ubuntu2204.
+```
+
+Open blockers:
+
+```text
+The local PoC metadata bootstrap and endpoint verification scripts still need a runnable Gravitino distribution package or another prepared Gravitino home.
+Docker is still absent in the current WSL setup, so Docker-backed integration coverage is not available yet.
+The WSL distro visibility mismatch still exists between normal and elevated Windows execution contexts.
+```
+
+Next recommended task:
+
+```text
+Use the same Linux-side local mirror flow to build the minimum runnable Gravitino distribution package in WSL, then execute bootstrap-metadata.sh and verify-rest-endpoints.sh before starting ManifestStore-specific code changes.
+```
