@@ -1,0 +1,60 @@
+#
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#  http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+#
+
+# Sample config for the Lance ManifestStore local PoC.
+# Replace the placeholder tokens before starting the service.
+
+gravitino.server.shutdown.timeout = 3000
+
+gravitino.server.webserver.host = 0.0.0.0
+gravitino.server.webserver.httpPort = 8090
+gravitino.server.webserver.minThreads = 24
+gravitino.server.webserver.maxThreads = 200
+gravitino.server.webserver.stopTimeout = 30000
+gravitino.server.webserver.idleTimeout = 30000
+gravitino.server.webserver.threadPoolWorkQueueSize = 100
+gravitino.server.webserver.requestHeaderSize = 131072
+gravitino.server.webserver.responseHeaderSize = 131072
+
+gravitino.entity.store = relational
+gravitino.entity.store.relational = JDBCBackend
+gravitino.entity.store.relational.jdbcUrl = jdbc:h2:file:__POC_ROOT__/meta/gravitino;AUTO_SERVER=TRUE
+gravitino.entity.store.relational.jdbcDriver = org.h2.Driver
+gravitino.entity.store.relational.jdbcUser = gravitino
+gravitino.entity.store.relational.jdbcPassword = gravitino
+
+gravitino.catalog.cache.evictionIntervalMs = 3600000
+gravitino.cache.enabled = true
+gravitino.cache.maxEntries = 10000
+gravitino.cache.expireTimeInMs = 3600000
+gravitino.cache.enableStats = false
+gravitino.cache.enableWeigher = true
+gravitino.cache.implementation = caffeine
+
+gravitino.authorization.enable = false
+gravitino.server.visibleConfigs = gravitino.authorization.serviceAdmins
+gravitino.authorization.serviceAdmins = anonymous
+
+gravitino.auxService.names = lance-rest
+gravitino.lance-rest.classpath = lance-rest-server/libs
+gravitino.lance-rest.host = 0.0.0.0
+gravitino.lance-rest.httpPort = 9101
+gravitino.lance-rest.namespace-backend = gravitino
+gravitino.lance-rest.gravitino-uri = __GRAVITINO_URI__
+gravitino.lance-rest.gravitino-metalake = __POC_METALAKE__
