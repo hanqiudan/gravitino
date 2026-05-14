@@ -235,3 +235,56 @@ Next recommended task:
 ```text
 Unblock the Gradle plugin download path or provide a runnable Gravitino distribution, then execute bootstrap-metadata.sh and verify-rest-endpoints.sh before starting ManifestStore-specific code changes.
 ```
+
+### Diagnostics milestone continued: Gradle Java TLS path isolated further
+
+Status:
+
+```text
+partially_done
+```
+
+What was completed:
+
+- verified from Windows that plugin portal and Maven Central artifact URLs are reachable directly
+- mapped the root build plugin marker POMs to their real implementation module coordinates
+- seeded a local Maven-layout plugin mirror under `.tmp/gradle-plugin-repo`
+- confirmed WSL `curl` can reach Maven Central even when Gradle still fails
+- confirmed Gradle still hits TLS handshake failures in WSL for JAR downloads even after clearing proxy variables and forcing IPv4 plus TLS 1.2
+
+Files introduced:
+
+```text
+dev/lance-manifeststore-poc/seed-local-gradle-plugin-repo.ps1
+dev/lance-manifeststore-poc/run-gradle-clean-env.sh
+dev/lance-manifeststore-poc/gradle-java-tls-diagnostics.md
+```
+
+Repository changes:
+
+```text
+.gitignore
+dev/lance-manifeststore-poc/README.md
+```
+
+Verification:
+
+```text
+Validated run-gradle-clean-env.sh with bash -n in the WSL distro gravitino-ubuntu2204.
+Observed Windows-side artifact downloads succeed for plugin portal and Maven Central URLs.
+Observed WSL curl succeeds against Maven Central while Gradle still fails TLS handshakes on JAR downloads.
+```
+
+Open blockers:
+
+```text
+Gradle in WSL still cannot complete HTTPS JAR downloads reliably through its Java HTTP client path.
+The local mirror currently covers top-level plugin implementation artifacts, not the full transitive root build classpath.
+The WSL distro visibility mismatch still exists between normal and elevated Windows execution contexts.
+```
+
+Next recommended task:
+
+```text
+Either force Gradle to consume a more complete local mirror ahead of remote repositories, or produce the Gravitino distribution from Windows and continue runtime validation from WSL using that package.
+```

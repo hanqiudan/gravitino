@@ -68,6 +68,7 @@ bash dev/lance-manifeststore-poc/verify-wsl-env.sh
 - The repository bootstrap script has completed successfully inside that distro.
 - `verify-wsl-env.sh` passes.
 - The local PoC runtime scaffold under `dev/lance-manifeststore-poc/local-poc/` is prepared, and its shell scripts have passed `bash -n` validation in the working WSL install context.
+- A Windows-side local Gradle plugin mirror experiment has been prepared, and the latest Java TLS findings are recorded in `dev/lance-manifeststore-poc/gradle-java-tls-diagnostics.md`.
 - Full Gradle verification is still blocked by plugin implementation artifact downloads in the current network path. See `dev/lance-manifeststore-poc/gradle-plugin-diagnostics.md`.
 
 ## What the Bootstrap Script Configures
@@ -93,3 +94,11 @@ The directory `dev/lance-manifeststore-poc/local-poc/` now contains the next-ste
 - scripts to prepare the local `.tmp` layout, bootstrap Gravitino metadata, and smoke-check Gravitino REST plus Lance REST
 
 These assets are ready for use once the local distribution package can be built or another runnable Gravitino home is provided.
+
+## Gradle Network Helpers
+
+The following helper assets now exist for continuing the WSL build diagnostics:
+
+- `dev/lance-manifeststore-poc/seed-local-gradle-plugin-repo.ps1` downloads top-level Gradle plugin implementation artifacts into a local Maven-layout mirror under `.tmp/gradle-plugin-repo`
+- `dev/lance-manifeststore-poc/run-gradle-clean-env.sh` runs Gradle in WSL after clearing proxy-related environment variables and pointing `maven.repo.local` to the local mirror
+- `dev/lance-manifeststore-poc/gradle-java-tls-diagnostics.md` records what these experiments proved and what remains blocked
