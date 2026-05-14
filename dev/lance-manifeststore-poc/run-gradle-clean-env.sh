@@ -23,6 +23,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 LOCAL_PLUGIN_REPO="${LOCAL_PLUGIN_REPO:-${REPO_ROOT}/.tmp/gradle-plugin-repo}"
+LOCAL_INIT_SCRIPT="${LOCAL_INIT_SCRIPT:-${SCRIPT_DIR}/gradle-local-mirror.init.gradle}"
 
 unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy ALL_PROXY all_proxy
 unset GRADLE_OPTS JAVA_TOOL_OPTIONS
@@ -30,9 +31,11 @@ unset GRADLE_OPTS JAVA_TOOL_OPTIONS
 cd "${REPO_ROOT}"
 
 ./gradlew \
+  -I "${LOCAL_INIT_SCRIPT}" \
   -Djava.net.useSystemProxies=false \
   -Djava.net.preferIPv4Stack=true \
   -Djava.net.preferIPv6Addresses=false \
   -Dhttps.protocols=TLSv1.2 \
+  -Dgravitino.localMirrorRepo="${LOCAL_PLUGIN_REPO}" \
   -Dmaven.repo.local="${LOCAL_PLUGIN_REPO}" \
   "$@"

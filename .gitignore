@@ -64,5 +64,7 @@ web/dist
 web/.next
 
 .venv/
+__pycache__/
+*.pyc
 .worktrees/
 .claude/settings.local.json
