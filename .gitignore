@@ -9,6 +9,7 @@
 
 # Mobile Tools for Java (J2ME)
 .mtj.tmp/
+.tmp/gradle-plugin-repo/
 .tmp/lance-manifeststore-poc/
 
 # Package Files #
