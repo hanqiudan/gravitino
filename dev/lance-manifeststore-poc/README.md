@@ -68,10 +68,10 @@ bash dev/lance-manifeststore-poc/verify-wsl-env.sh
 - The WSL distro `gravitino-ubuntu2204` has been installed successfully.
 - The repository bootstrap script has completed successfully inside that distro.
 - `verify-wsl-env.sh` passes.
-- The local PoC runtime scaffold under `dev/lance-manifeststore-poc/local-poc/` is prepared, and its shell scripts have passed `bash -n` validation in the working WSL install context.
-- The Linux-side local mirror workflow under `dev/lance-manifeststore-poc/` can seed plugin markers, plugin implementations, and extra runtime coordinates into `.tmp/gradle-plugin-repo`.
-- `./dev/lance-manifeststore-poc/run-gradle-clean-env.sh help --offline --stacktrace` succeeds inside the WSL distro `gravitino-ubuntu2204`.
-- The latest Java TLS findings are recorded in `dev/lance-manifeststore-poc/gradle-java-tls-diagnostics.md`, and the remaining work has shifted from root plugin resolution to producing the runnable distribution package for the PoC.
+- **The WSL TLS issue is now resolved** by using Aliyun Maven mirror (`maven.aliyun.com`).
+- The Aliyun mirror init script (`gradle-aliyun-mirror.init.gradle`) configures Aliyun repositories ahead of Maven Central.
+- The server and lance modules build successfully: `./dev/lance-manifeststore-poc/run-gradle-with-proxy.sh :server:assemble :lance:lance-rest-server:assemble -x test`
+- Build outputs are in `server/build/libs/` and `lance/lance-rest-server/build/libs/`.
 
 ## What the Bootstrap Script Configures
 
@@ -107,3 +107,27 @@ The following helper assets now exist for continuing the WSL build diagnostics:
 - `dev/lance-manifeststore-poc/gradle-local-mirror.init.gradle` injects the local Maven-layout mirror ahead of remote repositories for plugin resolution, buildscript resolution, and project dependency resolution
 - `dev/lance-manifeststore-poc/run-gradle-clean-env.sh` runs Gradle in WSL after clearing proxy-related environment variables and pointing both `maven.repo.local` and the init script at the local mirror
 - `dev/lance-manifeststore-poc/gradle-java-tls-diagnostics.md` records what these experiments proved and what remains blocked
+
+## TLS/SSL Proxy Solution
+
+**Root Cause**: The proxy (127.0.0.1:7897) performs SSL inspection (man-in-the-middle), replacing original SSL certificates with its own. Gradle's Apache HTTP client fails to validate these replaced certificates, causing TLS handshake failures (`Remote host terminated the handshake`).
+
+**Solution**: Use Aliyun Maven mirror (`maven.aliyun.com`) which uses different SSL infrastructure that works through the proxy without certificate validation issues.
+
+### How to Build
+
+Use the proxy-enabled Gradle script with Aliyun mirror:
+
+```powershell
+wsl -d gravitino-ubuntu2204 -e bash -c "cd /mnt/d/project/gravitino && ./dev/lance-manifeststore-poc/run-gradle-with-proxy.sh :server:assemble :lance:lance-rest-server:assemble -x test"
+```
+
+The script automatically:
+1. Sets Java proxy system properties (`-Dhttps.proxyHost`, `-Dhttps.proxyPort`)
+2. Loads the Aliyun mirror init script (`gradle-aliyun-mirror.init.gradle`)
+3. Configures Aliyun repositories ahead of Maven Central
+
+### Key Files
+
+- `run-gradle-with-proxy.sh` - Main build script with proxy and Aliyun mirror configuration
+- `gradle-aliyun-mirror.init.gradle` - Gradle init script that injects Aliyun Maven repositories
