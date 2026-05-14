@@ -96,3 +96,38 @@ Next recommended task:
 ```text
 Install Ubuntu 22.04 in WSL, run bootstrap-wsl.sh, and then continue with T2 sample catalog and table preparation.
 ```
+
+### Diagnostics milestone completed: WSL install state investigated
+
+Status:
+
+```text
+done
+```
+
+What was completed:
+
+- attempted elevated installation for both `Ubuntu-22.04` and generic `Ubuntu`
+- confirmed that `wsl -l -q` shows no visible registered distro
+- confirmed direct launch still fails with distro-not-found behavior
+- wrote the findings into an in-repo diagnostics note for later agents
+
+Files introduced:
+
+```text
+dev/lance-manifeststore-poc/wsl-diagnostics.md
+```
+
+Verification:
+
+```text
+Observed Wsl/InstallDistro/ERROR_ALREADY_EXISTS during install attempts.
+Observed an empty result from wsl -l -q.
+Observed no \\wsl$ path and no reboot-pending marker in the registry checks used here.
+```
+
+Next recommended task:
+
+```text
+Resolve the host-level WSL distro inconsistency, then run bootstrap-wsl.sh inside the working Ubuntu distro.
+```
