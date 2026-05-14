@@ -67,6 +67,7 @@ bash dev/lance-manifeststore-poc/verify-wsl-env.sh
 - The WSL distro `gravitino-ubuntu2204` has been installed successfully.
 - The repository bootstrap script has completed successfully inside that distro.
 - `verify-wsl-env.sh` passes.
+- The local PoC runtime scaffold under `dev/lance-manifeststore-poc/local-poc/` is prepared, and its shell scripts have passed `bash -n` validation in the working WSL install context.
 - Full Gradle verification is still blocked by plugin implementation artifact downloads in the current network path. See `dev/lance-manifeststore-poc/gradle-plugin-diagnostics.md`.
 
 ## What the Bootstrap Script Configures
@@ -82,3 +83,13 @@ bash dev/lance-manifeststore-poc/verify-wsl-env.sh
 - The initial path uses `/mnt/d/project/gravitino` so Windows and WSL share the same git checkout and traceability stays in one place.
 - If filesystem performance becomes a bottleneck, a later task can move to a Linux filesystem mirror while keeping the same branch and commit discipline.
 - Docker is not installed by the bootstrap script. For integration tests, prefer Docker Desktop with WSL integration enabled, or add a dedicated Docker setup task later.
+
+## Local PoC Runtime Assets
+
+The directory `dev/lance-manifeststore-poc/local-poc/` now contains the next-step assets for the Lance ManifestStore validation:
+
+- a runbook for embedded and standalone Lance REST startup
+- sample configuration files for `gravitino.conf` and `gravitino-lance-rest-server.conf`
+- scripts to prepare the local `.tmp` layout, bootstrap Gravitino metadata, and smoke-check Gravitino REST plus Lance REST
+
+These assets are ready for use once the local distribution package can be built or another runnable Gravitino home is provided.

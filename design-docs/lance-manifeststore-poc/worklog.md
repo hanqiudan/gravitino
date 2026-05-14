@@ -179,3 +179,59 @@ Next recommended task:
 ```text
 Stabilize Gradle plugin artifact downloads in WSL, then finish repository-level build verification and continue with PoC catalog and sample table preparation.
 ```
+
+### Task T2 continued: local PoC runtime scaffold prepared
+
+Status:
+
+```text
+partially_done
+```
+
+What was completed:
+
+- added a local PoC runbook for the Lance ManifestStore validation flow
+- added sample configs for embedded Gravitino plus Lance REST and standalone Lance REST
+- added scripts to prepare the local `.tmp` runtime layout, bootstrap metadata, and verify Gravitino REST plus Lance REST endpoints
+- created the default local `.tmp/lance-manifeststore-poc` directory layout inside the working WSL install context
+- syntax-checked the new shell scripts with `bash -n` inside the working WSL install context
+
+Files introduced:
+
+```text
+dev/lance-manifeststore-poc/local-poc/README.md
+dev/lance-manifeststore-poc/local-poc/gravitino.conf.sample
+dev/lance-manifeststore-poc/local-poc/gravitino-lance-rest-server.conf.sample
+dev/lance-manifeststore-poc/local-poc/prepare-local-layout.sh
+dev/lance-manifeststore-poc/local-poc/bootstrap-metadata.sh
+dev/lance-manifeststore-poc/local-poc/verify-rest-endpoints.sh
+```
+
+Repository changes:
+
+```text
+.gitignore
+dev/lance-manifeststore-poc/README.md
+```
+
+Verification:
+
+```text
+Executed prepare-local-layout.sh successfully in the WSL distro gravitino-ubuntu2204.
+Validated all new local-poc shell scripts with bash -n in the WSL distro gravitino-ubuntu2204.
+Confirmed the runtime artifact directory is ignored by git through .gitignore.
+```
+
+Open blockers:
+
+```text
+The local metadata bootstrap and endpoint verification scripts still need a runnable Gravitino distribution package or another prepared Gravitino home.
+The WSL distro visibility mismatch still exists between normal and elevated Windows execution contexts.
+The repository build remains blocked by Gradle plugin implementation artifact downloads in the current network path.
+```
+
+Next recommended task:
+
+```text
+Unblock the Gradle plugin download path or provide a runnable Gravitino distribution, then execute bootstrap-metadata.sh and verify-rest-endpoints.sh before starting ManifestStore-specific code changes.
+```
