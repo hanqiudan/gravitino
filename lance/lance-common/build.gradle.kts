@@ -53,6 +53,7 @@ dependencies {
     exclude(group = "org.junit.jupiter", module = "*")
   }
   implementation(libs.slf4j.api)
+  implementation(libs.mybatis)
 
   testImplementation(project(":server-common"))
   testImplementation(libs.junit.jupiter.api)
