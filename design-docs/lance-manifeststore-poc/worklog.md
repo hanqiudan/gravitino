@@ -729,3 +729,67 @@ Next recommended task:
 T7: Candidate manifest staging adapter - Lance-side staging path for manifests.
 T8: Single-table commit adapter - Wire Lance commit flow to Gravitino registration.
 ```
+
+### Task T7 completed: Candidate manifest staging adapter
+
+Status:
+
+```text
+done
+```
+
+What was completed:
+
+- Created ManifestStagingAdapter: Interface for staging operations
+- Created ManifestStagingException: Exception with operation type tracking
+- Created LocalManifestStagingAdapter: Local filesystem implementation
+
+Features implemented:
+- stageManifest: Stage manifest from bytes
+- stageManifestFromFile: Stage from existing file
+- getStagingPath/getFinalPath: Path generation with naming scheme
+- validateManifest: Check staged manifest validity and size
+- calculateETag: Compute MD5 digest for integrity
+- commitManifest: Atomic move to final location
+- abortManifest: Cleanup after registration failure
+- stagedManifestExists: Check for existing staged manifest
+
+Files introduced:
+
+```text
+lance/lance-common/src/main/java/org/apache/gravitino/lance/common/staging/ManifestStagingAdapter.java
+lance/lance-common/src/main/java/org/apache/gravitino/lance/common/staging/ManifestStagingException.java
+lance/lance-common/src/main/java/org/apache/gravitino/lance/common/staging/LocalManifestStagingAdapter.java
+```
+
+Path structure:
+
+```text
+Staging: {base}/{tableId}/staging/{version}.manifest.{uuid}
+Final: {base}/{tableId}/{version}.manifest
+```
+
+Verification:
+
+```text
+BUILD SUCCESSFUL for :lance:lance-common:compileJava
+Fixed StreamResourceLeak warnings in Files.list() calls
+```
+
+Commit made:
+
+```text
+6d0ca0f5d: feat(lance): add candidate manifest staging adapter (T7)
+```
+
+## Progress Summary (2026-05-15)
+
+Completed tasks: T1, T2, T3, T4, T5 (skipped), T6, T7
+
+Remaining tasks: T8-T14
+
+Next recommended task:
+
+```text
+T8: Single-table commit adapter - Wire Lance commit flow to Gravitino registration.
+```
