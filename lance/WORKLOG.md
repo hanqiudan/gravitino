@@ -24,6 +24,30 @@ This document tracks the implementation progress of the Lance ManifestStore PoC 
 
 ### 2026-05-14 - Session 2 (Continued from previous session)
 
+#### T8: Single-table Commit Adapter - COMPLETED
+- Created `SingleTableCommitAdapter.java` - Catalog Intercept Commit pattern implementation
+- Created `CommitException.java` - commit failure exception wrapper
+- Created `TestSingleTableCommitAdapter.java` - 7 unit tests
+- Added `mockito-junit-jupiter` to libs.versions.toml
+- All tests pass: `BUILD SUCCESSFUL in 1m 36s`
+
+Commit flow:
+1. Stage candidate manifest (ManifestStagingAdapter)
+2. Validate manifest size and integrity
+3. Check for version conflicts
+4. Register version with Gravitino (ManifestStoreTableVersionService)
+5. Commit manifest to final location
+6. Log audit trail
+
+Tests cover:
+- `testCommitTableVersion_Success` - full successful commit flow
+- `testCommitTableVersion_Idempotent` - request already processed
+- `testCommitTableVersion_VersionConflict` - conflict detection and abort
+- `testCommitTableVersion_ValidationError` - validation failure handling
+- `testCommitTableVersionFromFile_Success` - commit from file
+- `testCommitTableVersion_InvalidArguments` - argument validation
+- `testCommitTableVersionFromFile_InvalidArguments` - source path validation
+
 #### T7: Manifest Staging Adapter Tests - COMPLETED
 - Created `TestLocalManifestStagingAdapter.java` with 18 unit tests
 - Fixed Spotless formatting violations

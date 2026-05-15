@@ -129,6 +129,17 @@ public interface ManifestStoreTableVersionService {
         Long manifestSize,
         String eTag,
         String namingScheme,
+        String metadata) {
+      this(tableId, version, manifestPath, manifestSize, eTag, namingScheme, metadata, null);
+    }
+
+    public TableVersionEntry(
+        String tableId,
+        Long version,
+        String manifestPath,
+        Long manifestSize,
+        String eTag,
+        String namingScheme,
         String metadata,
         String createdBy) {
       Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
