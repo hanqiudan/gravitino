@@ -111,6 +111,10 @@ dependencies {
   testImplementation(libs.postgresql.driver)
   testImplementation(libs.testcontainers)
 
+  // ManifestStore database dependencies for integration tests
+  testImplementation(libs.mybatis)
+  testImplementation(libs.h2db)
+
   testRuntimeOnly(libs.junit.jupiter.engine)
 }
 

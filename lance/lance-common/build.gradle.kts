@@ -54,12 +54,14 @@ dependencies {
   }
   implementation(libs.slf4j.api)
   implementation(libs.mybatis)
+  implementation(libs.commons.dbcp2)
 
   testImplementation(project(":server-common"))
   testImplementation(libs.junit.jupiter.api)
   testImplementation(libs.junit.jupiter.params)
   testImplementation(libs.mockito.core)
   testImplementation(libs.mockito.junit.jupiter)
+  testImplementation(libs.h2db)
   testRuntimeOnly(libs.junit.jupiter.engine)
 }
 
