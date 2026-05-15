@@ -18,9 +18,6 @@
  */
 package org.apache.gravitino.lance.common.mapper;
 
-import java.util.List;
-import org.apache.gravitino.lance.common.po.ManifestStoreTableVersionPO;
-
 /**
  * SQL Provider Factory for ManifestStore TableVersion operations. This factory generates SQL
  * statements for the MyBatis mapper.
@@ -32,17 +29,16 @@ public class ManifestStoreTableVersionSQLProviderFactory {
   /**
    * Generate SQL for inserting a table version record.
    *
-   * @param po the persistent object (unused in signature, accessed via MyBatis)
    * @return the SQL statement
    */
-  public static String insertTableVersion(Object po) {
+  public String insertTableVersion() {
     return "INSERT INTO "
         + TABLE_NAME
         + " ("
-        + "table_id, version, manifest_path, manifest_size, e_tag, "
+        + "table_id, version, lance_internal_version, manifest_path, manifest_size, e_tag, "
         + "naming_scheme, metadata, status, created_at, created_by, request_id, deleted_at"
         + ") VALUES ("
-        + "#{po.tableId}, #{po.version}, #{po.manifestPath}, #{po.manifestSize}, #{po.eTag}, "
+        + "#{po.tableId}, #{po.version}, #{po.lanceInternalVersion}, #{po.manifestPath}, #{po.manifestSize}, #{po.eTag}, "
         + "#{po.namingScheme}, #{po.metadata}, #{po.status}, #{po.createdAt}, "
         + "#{po.createdBy}, #{po.requestId}, #{po.deletedAt}"
         + ")";
@@ -52,67 +48,58 @@ public class ManifestStoreTableVersionSQLProviderFactory {
    * Generate SQL for inserting with ON DUPLICATE KEY UPDATE. This enables idempotent inserts based
    * on request_id.
    *
-   * @param po the persistent object (unused in signature, accessed via MyBatis)
    * @return the SQL statement
    */
-  public static String insertTableVersionOnDuplicateKeyUpdate(Object po) {
+  public String insertTableVersionOnDuplicateKeyUpdate() {
     return "INSERT INTO "
         + TABLE_NAME
         + " ("
-        + "table_id, version, manifest_path, manifest_size, e_tag, "
+        + "table_id, version, lance_internal_version, manifest_path, manifest_size, e_tag, "
         + "naming_scheme, metadata, status, created_at, created_by, request_id, deleted_at"
         + ") VALUES ("
-        + "#{po.tableId}, #{po.version}, #{po.manifestPath}, #{po.manifestSize}, #{po.eTag}, "
+        + "#{po.tableId}, #{po.version}, #{po.lanceInternalVersion}, #{po.manifestPath}, #{po.manifestSize}, #{po.eTag}, "
         + "#{po.namingScheme}, #{po.metadata}, #{po.status}, #{po.createdAt}, "
         + "#{po.createdBy}, #{po.requestId}, #{po.deletedAt}"
         + ") ON DUPLICATE KEY UPDATE "
         + "manifest_path = #{po.manifestPath}, "
         + "manifest_size = #{po.manifestSize}, "
         + "e_tag = #{po.eTag}, "
+        + "lance_internal_version = #{po.lanceInternalVersion}, "
         + "status = #{po.status}";
   }
 
   /**
    * Generate SQL for selecting the latest version by table ID.
    *
-   * @param tableId the table identifier (unused in signature, accessed via MyBatis)
    * @return the SQL statement
    */
-  public static String selectLatestVersionByTableId(String tableId) {
+  public String selectLatestVersionByTableId() {
     return "SELECT * FROM "
         + TABLE_NAME
-        + " "
-        + "WHERE table_id = #{tableId} AND deleted_at = 0 "
+        + " WHERE table_id = #{tableId} AND deleted_at = 0 "
         + "ORDER BY version DESC LIMIT 1";
   }
 
   /**
    * Generate SQL for selecting a specific version by table ID and version.
    *
-   * @param tableId the table identifier (unused in signature)
-   * @param version the version number (unused in signature)
    * @return the SQL statement
    */
-  public static String selectVersionByTableIdAndVersion(String tableId, Long version) {
+  public String selectVersionByTableIdAndVersion() {
     return "SELECT * FROM "
         + TABLE_NAME
-        + " "
-        + "WHERE table_id = #{tableId} AND version = #{version} AND deleted_at = 0";
+        + " WHERE table_id = #{tableId} AND version = #{version} AND deleted_at = 0";
   }
 
   /**
    * Generate SQL for listing versions with pagination.
    *
-   * @param tableId the table identifier (unused in signature)
-   * @param limit the limit (unused in signature)
-   * @param offset the offset (unused in signature)
    * @return the SQL statement
    */
-  public static String listVersionsByTableId(String tableId, int limit, long offset) {
+  public String listVersionsByTableId() {
     return "SELECT * FROM "
         + TABLE_NAME
-        + " "
-        + "WHERE table_id = #{tableId} AND deleted_at = 0 "
+        + " WHERE table_id = #{tableId} AND deleted_at = 0 "
         + "ORDER BY version DESC "
         + "LIMIT #{limit} OFFSET #{offset}";
   }
@@ -120,65 +107,52 @@ public class ManifestStoreTableVersionSQLProviderFactory {
   /**
    * Generate SQL for checking if a version exists.
    *
-   * @param tableId the table identifier (unused in signature)
-   * @param version the version number (unused in signature)
    * @return the SQL statement
    */
-  public static String existsVersionByTableIdAndVersion(String tableId, Long version) {
+  public String existsVersionByTableIdAndVersion() {
     return "SELECT COUNT(*) > 0 FROM "
         + TABLE_NAME
-        + " "
-        + "WHERE table_id = #{tableId} AND version = #{version} AND deleted_at = 0";
+        + " WHERE table_id = #{tableId} AND version = #{version} AND deleted_at = 0";
   }
 
   /**
    * Generate SQL for selecting by request ID.
    *
-   * @param requestId the request identifier (unused in signature)
    * @return the SQL statement
    */
-  public static String selectByRequestId(String requestId) {
-    return "SELECT * FROM "
-        + TABLE_NAME
-        + " "
-        + "WHERE request_id = #{requestId} AND deleted_at = 0";
+  public String selectByRequestId() {
+    return "SELECT * FROM " + TABLE_NAME + " WHERE request_id = #{requestId} AND deleted_at = 0";
   }
 
   /**
    * Generate SQL for soft deleting a version.
    *
-   * @param tableId the table identifier (unused in signature)
-   * @param version the version number (unused in signature)
-   * @param deletedAt the deletion timestamp (unused in signature)
    * @return the SQL statement
    */
-  public static String softDeleteVersionByTableIdAndVersion(
-      String tableId, Long version, Long deletedAt) {
+  public String softDeleteVersionByTableIdAndVersion() {
     return "UPDATE "
         + TABLE_NAME
-        + " "
-        + "SET deleted_at = #{deletedAt} "
+        + " SET deleted_at = #{deletedAt} "
         + "WHERE table_id = #{tableId} AND version = #{version} AND deleted_at = 0";
   }
 
   /**
    * Generate SQL for batch inserting table versions.
    *
-   * @param poList the list of persistent objects (unused in signature)
    * @return the SQL statement
    */
-  public static String batchInsertTableVersions(List<ManifestStoreTableVersionPO> poList) {
+  public String batchInsertTableVersions() {
     StringBuilder sql = new StringBuilder();
     sql.append("INSERT INTO ")
         .append(TABLE_NAME)
         .append(" (")
-        .append("table_id, version, manifest_path, manifest_size, e_tag, ")
+        .append("table_id, version, lance_internal_version, manifest_path, manifest_size, e_tag, ")
         .append("naming_scheme, metadata, status, created_at, created_by, request_id, deleted_at")
         .append(") VALUES ");
 
     // MyBatis will handle the foreach iteration, so we use placeholder syntax
     sql.append("<foreach collection='poList' item='po' separator=','>")
-        .append("(#{po.tableId}, #{po.version}, #{po.manifestPath}, #{po.manifestSize}, ")
+        .append("(#{po.tableId}, #{po.version}, #{po.lanceInternalVersion}, #{po.manifestPath}, #{po.manifestSize}, ")
         .append("#{po.eTag}, #{po.namingScheme}, #{po.metadata}, #{po.status}, ")
         .append("#{po.createdAt}, #{po.createdBy}, #{po.requestId}, #{po.deletedAt})")
         .append("</foreach>");
@@ -189,15 +163,48 @@ public class ManifestStoreTableVersionSQLProviderFactory {
   /**
    * Generate SQL for deleting legacy table versions.
    *
-   * @param legacyTimeline the timestamp threshold (unused in signature)
-   * @param limit the limit (unused in signature)
    * @return the SQL statement
    */
-  public static String deleteTableVersionsByLegacyTimeline(Long legacyTimeline, int limit) {
+  public String deleteTableVersionsByLegacyTimeline() {
     return "DELETE FROM "
         + TABLE_NAME
-        + " "
-        + "WHERE deleted_at > 0 AND deleted_at < #{legacyTimeline} "
+        + " WHERE deleted_at > 0 AND deleted_at < #{legacyTimeline} "
         + "LIMIT #{limit}";
+  }
+
+  // ========== Version Reservation Flow SQL Providers ==========
+
+  /**
+   * Generate SQL for selecting the latest ACTIVE version by table ID.
+   * This excludes PENDING versions, only returns confirmed ACTIVE versions.
+   *
+   * @return the SQL statement
+   */
+  public String selectLatestActiveVersionByTableId() {
+    return "SELECT * FROM "
+        + TABLE_NAME
+        + " WHERE table_id = #{tableId} AND deleted_at = 0 AND status = 'active'"
+        + "ORDER BY version DESC LIMIT 1";
+  }
+
+  /**
+   * Generate SQL for updating version status and manifest path.
+   * This is used for PENDING → ACTIVE transition during confirm operation.
+   *
+   * @return the SQL statement
+   */
+  public String updateVersionStatusAndPath() {
+    return "UPDATE "
+        + TABLE_NAME
+        + " SET "
+        + "status = #{status}, "
+        + "manifest_path = #{manifestPath}, "
+        + "manifest_size = #{manifestSize}, "
+        + "e_tag = #{eTag}, "
+        + "lance_internal_version = #{lanceInternalVersion}, "
+        + "naming_scheme = #{namingScheme}, "
+        + "metadata = #{metadata}, "
+        + "created_at = " + System.currentTimeMillis() + " "
+        + "WHERE table_id = #{tableId} AND version = #{version} AND deleted_at = 0";
   }
 }

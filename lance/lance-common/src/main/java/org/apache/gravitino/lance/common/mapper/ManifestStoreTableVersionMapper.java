@@ -153,4 +153,45 @@ public interface ManifestStoreTableVersionMapper {
       method = "deleteTableVersionsByLegacyTimeline")
   Integer deleteTableVersionsByLegacyTimeline(
       @Param("legacyTimeline") Long legacyTimeline, @Param("limit") int limit);
+
+  // ========== Version Reservation Flow Methods ==========
+
+  /**
+   * Get the latest ACTIVE version for a given table.
+   * This excludes PENDING versions, only returns confirmed versions.
+   *
+   * @param tableId the table identifier
+   * @return the latest ACTIVE version record, or null if not found
+   */
+  @SelectProvider(
+      type = ManifestStoreTableVersionSQLProviderFactory.class,
+      method = "selectLatestActiveVersionByTableId")
+  ManifestStoreTableVersionPO selectLatestActiveVersionByTableId(@Param("tableId") String tableId);
+
+  /**
+   * Update version status and manifest path (for PENDING → ACTIVE transition).
+   *
+   * @param tableId the table identifier
+   * @param version the version number
+   * @param status the new status
+   * @param manifestPath the manifest file path
+   * @param manifestSize the manifest file size
+   * @param eTag the ETag for integrity verification
+   * @param lanceInternalVersion the Lance SDK internal version (mapping field)
+   * @param namingScheme the naming scheme
+   * @param metadata additional metadata
+   */
+  @UpdateProvider(
+      type = ManifestStoreTableVersionSQLProviderFactory.class,
+      method = "updateVersionStatusAndPath")
+  void updateVersionStatusAndPath(
+      @Param("tableId") String tableId,
+      @Param("version") Long version,
+      @Param("status") String status,
+      @Param("manifestPath") String manifestPath,
+      @Param("manifestSize") Long manifestSize,
+      @Param("eTag") String eTag,
+      @Param("lanceInternalVersion") Long lanceInternalVersion,
+      @Param("namingScheme") String namingScheme,
+      @Param("metadata") String metadata);
 }

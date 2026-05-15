@@ -29,10 +29,9 @@ public class ManifestStoreAuditLogSQLProviderFactory {
   /**
    * Generate SQL for inserting an audit log record.
    *
-   * @param po the persistent object (unused in signature, accessed via MyBatis)
    * @return the SQL statement
    */
-  public static String insertAuditLog(Object po) {
+  public String insertAuditLog() {
     return "INSERT INTO "
         + TABLE_NAME
         + " ("
@@ -48,29 +47,23 @@ public class ManifestStoreAuditLogSQLProviderFactory {
   /**
    * Generate SQL for selecting audit logs by request ID.
    *
-   * @param requestId the request identifier (unused in signature)
    * @return the SQL statement
    */
-  public static String selectByRequestId(String requestId) {
+  public String selectByRequestId() {
     return "SELECT * FROM "
         + TABLE_NAME
-        + " "
-        + "WHERE request_id = #{requestId} ORDER BY timestamp DESC";
+        + " WHERE request_id = #{requestId} ORDER BY timestamp DESC";
   }
 
   /**
    * Generate SQL for listing audit logs by table ID.
    *
-   * @param tableId the table identifier (unused in signature)
-   * @param limit the limit (unused in signature)
-   * @param offset the offset (unused in signature)
    * @return the SQL statement
    */
-  public static String listAuditLogsByTableId(String tableId, int limit, long offset) {
+  public String listAuditLogsByTableId() {
     return "SELECT * FROM "
         + TABLE_NAME
-        + " "
-        + "WHERE table_id = #{tableId} "
+        + " WHERE table_id = #{tableId} "
         + "ORDER BY timestamp DESC "
         + "LIMIT #{limit} OFFSET #{offset}";
   }
@@ -78,53 +71,41 @@ public class ManifestStoreAuditLogSQLProviderFactory {
   /**
    * Generate SQL for listing audit logs by table ID and version.
    *
-   * @param tableId the table identifier (unused in signature)
-   * @param version the version (unused in signature)
    * @return the SQL statement
    */
-  public static String listAuditLogsByTableIdAndVersion(String tableId, Long version) {
+  public String listAuditLogsByTableIdAndVersion() {
     return "SELECT * FROM "
         + TABLE_NAME
-        + " "
-        + "WHERE table_id = #{tableId} AND version = #{version} "
+        + " WHERE table_id = #{tableId} AND version = #{version} "
         + "ORDER BY timestamp DESC";
   }
 
   /**
    * Generate SQL for checking if a request exists.
    *
-   * @param requestId the request identifier (unused in signature)
    * @return the SQL statement
    */
-  public static String existsByRequestId(String requestId) {
-    return "SELECT COUNT(*) > 0 FROM " + TABLE_NAME + " " + "WHERE request_id = #{requestId}";
+  public String existsByRequestId() {
+    return "SELECT COUNT(*) > 0 FROM " + TABLE_NAME + " WHERE request_id = #{requestId}";
   }
 
   /**
    * Generate SQL for selecting the latest audit log for a table.
    *
-   * @param tableId the table identifier (unused in signature)
    * @return the SQL statement
    */
-  public static String selectLatestAuditLogByTableId(String tableId) {
+  public String selectLatestAuditLogByTableId() {
     return "SELECT * FROM "
         + TABLE_NAME
-        + " "
-        + "WHERE table_id = #{tableId} ORDER BY timestamp DESC LIMIT 1";
+        + " WHERE table_id = #{tableId} ORDER BY timestamp DESC LIMIT 1";
   }
 
   /**
    * Generate SQL for deleting legacy audit logs.
    *
-   * @param legacyTimeline the timestamp threshold (unused in signature)
-   * @param limit the limit (unused in signature)
    * @return the SQL statement
    */
-  public static String deleteAuditLogsByLegacyTimeline(Long legacyTimeline, int limit) {
-    return "DELETE FROM "
-        + TABLE_NAME
-        + " "
-        + "WHERE timestamp < #{legacyTimeline} "
-        + "LIMIT #{limit}";
+  public String deleteAuditLogsByLegacyTimeline() {
+    return "DELETE FROM " + TABLE_NAME + " WHERE timestamp < #{legacyTimeline} " + "LIMIT #{limit}";
   }
 }

@@ -111,6 +111,75 @@ public interface ManifestStoreTableVersionService {
    */
   void deleteVersion(String tableId, Long version);
 
+  // ========== Version Reservation Flow (方案五核心接口) ==========
+
+  /**
+   * Reserve a version (PENDING status).
+   *
+   * This is the first step in the version reservation flow:
+   * Writer reserves a version number before Lance SDK write.
+   * Only one writer can successfully reserve a given version number.
+   *
+   * @param tableId the table identifier
+   * @param version the version number to reserve
+   * @param requestId the request ID for idempotency
+   * @param createdBy the user or service reserving this version
+   * @return the reserved version record (PENDING status)
+   * @throws ManifestStoreVersionConflictException if the version is already reserved or active
+   */
+  ManifestStoreTableVersionPO reserveVersion(
+      String tableId, Long version, String requestId, String createdBy);
+
+  /**
+   * Confirm a version (PENDING → ACTIVE status).
+   *
+   * This is the final step in the version reservation flow:
+   * Writer confirms the version is ready after Lance SDK write.
+   * The Lance internal version is mapped to the ManifestStore version.
+   *
+   * @param tableId the table identifier
+   * @param version the version number (ManifestStore external version)
+   * @param manifestPath the path to the manifest file
+   * @param manifestSize the size of the manifest file in bytes
+   * @param eTag the ETag for the manifest file
+   * @param lanceInternalVersion the Lance SDK internal version number (mapping field)
+   * @param namingScheme the naming scheme for the manifest
+   * @param metadata additional metadata as JSON string
+   * @return the confirmed version record (ACTIVE status)
+   * @throws IllegalArgumentException if the version is not in PENDING status
+   */
+  ManifestStoreTableVersionPO confirmVersion(
+      String tableId,
+      Long version,
+      String manifestPath,
+      Long manifestSize,
+      String eTag,
+      Long lanceInternalVersion,
+      String namingScheme,
+      String metadata);
+
+  /**
+   * Get the latest ACTIVE version for a table.
+   *
+   * This returns only ACTIVE versions, not PENDING versions.
+   * Used for readers to find the current readable version.
+   *
+   * @param tableId the table identifier
+   * @return the latest ACTIVE version record, or null if no active versions exist
+   */
+  ManifestStoreTableVersionPO getLatestActiveVersion(String tableId);
+
+  /**
+   * Get the next version number to reserve.
+   *
+   * This calculates the next version number based on the latest version
+   * (either PENDING or ACTIVE).
+   *
+   * @param tableId the table identifier
+   * @return the next version number (latest + 1, or 1 if no versions exist)
+   */
+  Long getNextVersionToReserve(String tableId);
+
   /** Entry for batch creation. */
   class TableVersionEntry {
     private final String tableId;

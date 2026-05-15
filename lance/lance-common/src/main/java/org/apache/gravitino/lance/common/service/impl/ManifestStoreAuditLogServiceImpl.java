@@ -27,6 +27,8 @@ import org.apache.gravitino.lance.common.mapper.ManifestStoreAuditLogMapper;
 import org.apache.gravitino.lance.common.po.ManifestStoreAuditLogPO;
 import org.apache.gravitino.lance.common.service.ManifestStoreAuditLogService;
 import org.apache.gravitino.lance.common.service.ManifestStoreTableVersionService;
+import org.apache.ibatis.session.SqlSession;
+import org.apache.ibatis.session.SqlSessionFactory;
 
 /**
  * Implementation of ManifestStoreAuditLogService. This handles the persistence of audit records for
@@ -35,9 +37,31 @@ import org.apache.gravitino.lance.common.service.ManifestStoreTableVersionServic
 public class ManifestStoreAuditLogServiceImpl implements ManifestStoreAuditLogService {
 
   private final ManifestStoreAuditLogMapper mapper;
+  private final SqlSessionFactory sqlSessionFactory;
 
+  /** Constructor for unit tests with mocked mapper. */
   public ManifestStoreAuditLogServiceImpl(ManifestStoreAuditLogMapper mapper) {
+    Preconditions.checkArgument(mapper != null, "Mapper is required");
     this.mapper = mapper;
+    this.sqlSessionFactory = null;
+  }
+
+  /** Constructor for integration tests with SqlSessionFactory. */
+  public ManifestStoreAuditLogServiceImpl(SqlSessionFactory sqlSessionFactory) {
+    Preconditions.checkArgument(sqlSessionFactory != null, "SqlSessionFactory is required");
+    this.sqlSessionFactory = sqlSessionFactory;
+    this.mapper = null;
+  }
+
+  private ManifestStoreAuditLogMapper getMapper(SqlSession session) {
+    if (mapper != null) {
+      return mapper;
+    }
+    return session.getMapper(ManifestStoreAuditLogMapper.class);
+  }
+
+  private boolean useDirectMapper() {
+    return mapper != null;
   }
 
   @Override
@@ -68,39 +92,106 @@ public class ManifestStoreAuditLogServiceImpl implements ManifestStoreAuditLogSe
             .withDetails(details)
             .build();
 
-    mapper.insertAuditLog(po);
+    if (useDirectMapper()) {
+      mapper.insertAuditLog(po);
+      return;
+    }
+
+    SqlSession session = sqlSessionFactory.openSession(false);
+    try {
+      ManifestStoreAuditLogMapper mapper = getMapper(session);
+      mapper.insertAuditLog(po);
+      session.commit();
+    } finally {
+      session.close();
+    }
   }
 
   @Override
   public boolean isRequestProcessed(String requestId) {
     Preconditions.checkArgument(StringUtils.isNotBlank(requestId), "Request ID is required");
-    return mapper.existsByRequestId(requestId);
+
+    if (useDirectMapper()) {
+      return mapper.existsByRequestId(requestId);
+    }
+
+    SqlSession session = sqlSessionFactory.openSession();
+    try {
+      ManifestStoreAuditLogMapper mapper = getMapper(session);
+      return mapper.existsByRequestId(requestId);
+    } finally {
+      session.close();
+    }
   }
 
   @Override
   public List<ManifestStoreAuditLogPO> getAuditLogsByRequestId(String requestId) {
     Preconditions.checkArgument(StringUtils.isNotBlank(requestId), "Request ID is required");
-    return mapper.selectByRequestId(requestId);
+
+    if (useDirectMapper()) {
+      return mapper.selectByRequestId(requestId);
+    }
+
+    SqlSession session = sqlSessionFactory.openSession();
+    try {
+      ManifestStoreAuditLogMapper mapper = getMapper(session);
+      return mapper.selectByRequestId(requestId);
+    } finally {
+      session.close();
+    }
   }
 
   @Override
   public List<ManifestStoreAuditLogPO> listAuditLogs(String tableId, int limit, long offset) {
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
     Preconditions.checkArgument(limit > 0, "Limit must be positive");
-    return mapper.listAuditLogsByTableId(tableId, limit, offset);
+
+    if (useDirectMapper()) {
+      return mapper.listAuditLogsByTableId(tableId, limit, offset);
+    }
+
+    SqlSession session = sqlSessionFactory.openSession();
+    try {
+      ManifestStoreAuditLogMapper mapper = getMapper(session);
+      return mapper.listAuditLogsByTableId(tableId, limit, offset);
+    } finally {
+      session.close();
+    }
   }
 
   @Override
   public List<ManifestStoreAuditLogPO> getVersionAuditLogs(String tableId, Long version) {
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
     Preconditions.checkArgument(version != null && version > 0, "Version must be positive");
-    return mapper.listAuditLogsByTableIdAndVersion(tableId, version);
+
+    if (useDirectMapper()) {
+      return mapper.listAuditLogsByTableIdAndVersion(tableId, version);
+    }
+
+    SqlSession session = sqlSessionFactory.openSession();
+    try {
+      ManifestStoreAuditLogMapper mapper = getMapper(session);
+      return mapper.listAuditLogsByTableIdAndVersion(tableId, version);
+    } finally {
+      session.close();
+    }
   }
 
   @Override
   public ManifestStoreAuditLogPO getLatestAuditLog(String tableId) {
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
-    return mapper.selectLatestAuditLogByTableId(tableId);
+
+    if (useDirectMapper()) {
+      return mapper.selectLatestAuditLogByTableId(tableId);
+    }
+
+    SqlSession session = sqlSessionFactory.openSession();
+    try {
+      ManifestStoreAuditLogMapper mapper = getMapper(session);
+      return mapper.selectLatestAuditLogByTableId(tableId);
+    } finally {
+      session.close();
+    }
   }
 
   @Override

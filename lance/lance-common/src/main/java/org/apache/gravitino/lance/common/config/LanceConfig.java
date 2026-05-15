@@ -34,6 +34,24 @@ public class LanceConfig extends Config implements OverwriteDefaultConfig {
   public static final String CONFIG_METALAKE = "metalake";
   public static final String CONFIG_URI = "uri";
 
+  // ManifestStore JDBC configuration keys
+  public static final String MANIFEST_STORE_JDBC_URL_KEY = "manifest-store.jdbcUrl";
+  public static final String MANIFEST_STORE_JDBC_DRIVER_KEY = "manifest-store.jdbcDriver";
+  public static final String MANIFEST_STORE_JDBC_USER_KEY = "manifest-store.jdbcUser";
+  public static final String MANIFEST_STORE_JDBC_PASSWORD_KEY = "manifest-store.jdbcPassword";
+  public static final String MANIFEST_STORE_JDBC_MAX_CONNECTIONS_KEY =
+      "manifest-store.maxConnections";
+  public static final String MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS_KEY = "manifest-store.maxWaitMillis";
+
+  // Default ManifestStore JDBC values
+  public static final String DEFAULT_MANIFEST_STORE_JDBC_URL =
+      "jdbc:h2:mem:manifeststore;MODE=MySQL;DB_CLOSE_DELAY=-1";
+  public static final String DEFAULT_MANIFEST_STORE_JDBC_DRIVER = "org.h2.Driver";
+  public static final String DEFAULT_MANIFEST_STORE_JDBC_USER = "root";
+  public static final String DEFAULT_MANIFEST_STORE_JDBC_PASSWORD = "123456";
+  public static final int DEFAULT_MANIFEST_STORE_JDBC_MAX_CONNECTIONS = 10;
+  public static final int DEFAULT_MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS = 1000;
+
   public static final int DEFAULT_LANCE_REST_SERVICE_HTTP_PORT = 9101;
   public static final int DEFAULT_LANCE_REST_SERVICE_HTTPS_PORT = 9533;
   public static final String GRAVITINO_NAMESPACE_BACKEND = "gravitino";
@@ -60,6 +78,49 @@ public class LanceConfig extends Config implements OverwriteDefaultConfig {
           .stringConf()
           .createWithDefault(GRAVITINO_URI);
 
+  // ManifestStore JDBC configuration entries
+  public static final ConfigEntry<String> MANIFEST_STORE_JDBC_URL =
+      new ConfigBuilder(MANIFEST_STORE_JDBC_URL_KEY)
+          .doc("The JDBC URL for ManifestStore database")
+          .version(ConfigConstants.VERSION_1_1_0)
+          .stringConf()
+          .createWithDefault(DEFAULT_MANIFEST_STORE_JDBC_URL);
+
+  public static final ConfigEntry<String> MANIFEST_STORE_JDBC_DRIVER =
+      new ConfigBuilder(MANIFEST_STORE_JDBC_DRIVER_KEY)
+          .doc("The JDBC driver class name for ManifestStore database")
+          .version(ConfigConstants.VERSION_1_1_0)
+          .stringConf()
+          .createWithDefault(DEFAULT_MANIFEST_STORE_JDBC_DRIVER);
+
+  public static final ConfigEntry<String> MANIFEST_STORE_JDBC_USER =
+      new ConfigBuilder(MANIFEST_STORE_JDBC_USER_KEY)
+          .doc("The JDBC user for ManifestStore database")
+          .version(ConfigConstants.VERSION_1_1_0)
+          .stringConf()
+          .createWithDefault(DEFAULT_MANIFEST_STORE_JDBC_USER);
+
+  public static final ConfigEntry<String> MANIFEST_STORE_JDBC_PASSWORD =
+      new ConfigBuilder(MANIFEST_STORE_JDBC_PASSWORD_KEY)
+          .doc("The JDBC password for ManifestStore database")
+          .version(ConfigConstants.VERSION_1_1_0)
+          .stringConf()
+          .createWithDefault(DEFAULT_MANIFEST_STORE_JDBC_PASSWORD);
+
+  public static final ConfigEntry<Integer> MANIFEST_STORE_JDBC_MAX_CONNECTIONS =
+      new ConfigBuilder(MANIFEST_STORE_JDBC_MAX_CONNECTIONS_KEY)
+          .doc("The maximum number of connections for ManifestStore database")
+          .version(ConfigConstants.VERSION_1_1_0)
+          .intConf()
+          .createWithDefault(DEFAULT_MANIFEST_STORE_JDBC_MAX_CONNECTIONS);
+
+  public static final ConfigEntry<Integer> MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS =
+      new ConfigBuilder(MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS_KEY)
+          .doc("The maximum wait time in milliseconds for ManifestStore database connections")
+          .version(ConfigConstants.VERSION_1_1_0)
+          .intConf()
+          .createWithDefault(DEFAULT_MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS);
+
   public LanceConfig(Map<String, String> properties) {
     super(false);
     loadFromMap(properties, key -> true);
@@ -79,6 +140,31 @@ public class LanceConfig extends Config implements OverwriteDefaultConfig {
 
   public String getGravitinoMetalake() {
     return get(METALAKE_NAME);
+  }
+
+  // ManifestStore JDBC getters
+  public String getManifestStoreJdbcUrl() {
+    return get(MANIFEST_STORE_JDBC_URL);
+  }
+
+  public String getManifestStoreJdbcDriver() {
+    return get(MANIFEST_STORE_JDBC_DRIVER);
+  }
+
+  public String getManifestStoreJdbcUser() {
+    return get(MANIFEST_STORE_JDBC_USER);
+  }
+
+  public String getManifestStoreJdbcPassword() {
+    return get(MANIFEST_STORE_JDBC_PASSWORD);
+  }
+
+  public int getManifestStoreJdbcMaxConnections() {
+    return get(MANIFEST_STORE_JDBC_MAX_CONNECTIONS);
+  }
+
+  public int getManifestStoreJdbcMaxWaitMillis() {
+    return get(MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS);
   }
 
   @Override

@@ -25,8 +25,44 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * Persistent Object for ManifestStore TableVersion. This represents the binding of table_id ->
  * version -> manifest_path for Lance table version coordination via Gravitino.
+ *
+ * Version Status Flow:
+ * PENDING (预占) → ACTIVE (生效) → DELETED (删除)
+ *
+ * Version Mapping:
+ * - version: ManifestStore 协调版本号（外部版本）
+ * - lanceInternalVersion: Lance SDK 生成的内部版本号
  */
 public class ManifestStoreTableVersionPO {
+
+  /** Version status enum */
+  public enum Status {
+    /** Version is reserved but not yet confirmed (预占状态) */
+    PENDING("pending"),
+    /** Version is active and readable (生效状态) */
+    ACTIVE("active"),
+    /** Version is deleted (删除状态) */
+    DELETED("deleted");
+
+    private final String value;
+
+    Status(String value) {
+      this.value = value;
+    }
+
+    public String getValue() {
+      return value;
+    }
+
+    public static Status fromValue(String value) {
+      for (Status status : Status.values()) {
+        if (status.value.equalsIgnoreCase(value)) {
+          return status;
+        }
+      }
+      return ACTIVE; // Default
+    }
+  }
 
   /** Unique identifier for this version record */
   private Long id;
@@ -34,8 +70,11 @@ public class ManifestStoreTableVersionPO {
   /** The table identifier (namespace/table_name format) */
   private String tableId;
 
-  /** The version number (Lance version) */
+  /** The version number (ManifestStore external version) */
   private Long version;
+
+  /** The Lance SDK internal version number (mapping field) */
+  private Long lanceInternalVersion;
 
   /** Path to the manifest file in object storage */
   private String manifestPath;
@@ -52,7 +91,7 @@ public class ManifestStoreTableVersionPO {
   /** Additional metadata as JSON string */
   private String metadata;
 
-  /** Status of this version (committed, staging, etc.) */
+  /** Status of this version (PENDING, ACTIVE, DELETED) */
   private String status;
 
   /** Timestamp when this version was created */
@@ -77,6 +116,10 @@ public class ManifestStoreTableVersionPO {
 
   public Long getVersion() {
     return version;
+  }
+
+  public Long getLanceInternalVersion() {
+    return lanceInternalVersion;
   }
 
   public String getManifestPath() {
@@ -119,6 +162,32 @@ public class ManifestStoreTableVersionPO {
     return deletedAt;
   }
 
+  // Setter methods for status updates (used by confirm operation)
+
+  public void setLanceInternalVersion(Long lanceInternalVersion) {
+    this.lanceInternalVersion = lanceInternalVersion;
+  }
+
+  public void setStatus(String status) {
+    this.status = status;
+  }
+
+  public void setManifestPath(String manifestPath) {
+    this.manifestPath = manifestPath;
+  }
+
+  public void setManifestSize(Long manifestSize) {
+    this.manifestSize = manifestSize;
+  }
+
+  public void setETag(String eTag) {
+    this.eTag = eTag;
+  }
+
+  public void setCreatedAt(Long createdAt) {
+    this.createdAt = createdAt;
+  }
+
   @Override
   public boolean equals(Object o) {
     if (this == o) {
@@ -131,6 +200,7 @@ public class ManifestStoreTableVersionPO {
     return Objects.equal(getId(), that.getId())
         && Objects.equal(getTableId(), that.getTableId())
         && Objects.equal(getVersion(), that.getVersion())
+        && Objects.equal(getLanceInternalVersion(), that.getLanceInternalVersion())
         && Objects.equal(getManifestPath(), that.getManifestPath())
         && Objects.equal(getManifestSize(), that.getManifestSize())
         && Objects.equal(getETag(), that.getETag())
@@ -149,6 +219,7 @@ public class ManifestStoreTableVersionPO {
         getId(),
         getTableId(),
         getVersion(),
+        getLanceInternalVersion(),
         getManifestPath(),
         getManifestSize(),
         getETag(),
@@ -181,6 +252,11 @@ public class ManifestStoreTableVersionPO {
 
     public Builder withVersion(Long version) {
       po.version = version;
+      return this;
+    }
+
+    public Builder withLanceInternalVersion(Long lanceInternalVersion) {
+      po.lanceInternalVersion = lanceInternalVersion;
       return this;
     }
 
@@ -237,8 +313,13 @@ public class ManifestStoreTableVersionPO {
     private void validate() {
       Preconditions.checkArgument(StringUtils.isNotBlank(po.tableId), "Table ID is required");
       Preconditions.checkArgument(po.version != null, "Version is required");
-      Preconditions.checkArgument(
-          StringUtils.isNotBlank(po.manifestPath), "Manifest path is required");
+      // Manifest path is required for ACTIVE status, optional for PENDING
+      if (po.status != null && Status.PENDING.getValue().equalsIgnoreCase(po.status)) {
+        // PENDING status - manifest path can be null
+      } else {
+        Preconditions.checkArgument(
+            StringUtils.isNotBlank(po.manifestPath), "Manifest path is required for ACTIVE status");
+      }
       Preconditions.checkArgument(po.deletedAt != null, "Deleted at is required");
     }
 
@@ -246,7 +327,7 @@ public class ManifestStoreTableVersionPO {
       validate();
       // Set defaults
       if (po.status == null) {
-        po.status = "committed";
+        po.status = Status.ACTIVE.getValue();
       }
       if (po.createdAt == null) {
         po.createdAt = System.currentTimeMillis();
