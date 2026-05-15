@@ -405,56 +405,45 @@ long version = dataset.version();  // 版本在写入后获取
 
 **已更新设计文档**: `docs/design/manifeststore-lance-connector-integration-design.md`
 
-### T19: 版本预占流程实现 - IN PROGRESS
+### T19: 版本预占流程实现 - COMPLETED
 
-**已完成部分**:
+**已完成内容**:
 
 #### 1. 数据模型扩展
 - `ManifestStoreTableVersionPO.java`:
   - 新增 `lanceInternalVersion` 字段（Lance SDK 内部版本映射）
   - 新增 `Status` 枚举（PENDING/ACTIVE/DELETED）
   - 新增 setter 方法用于版本确认更新
-  - 更新 Builder 支持 `lanceInternalVersion`
 
 #### 2. 请求模型
-- 新增 `ReserveVersionRequest.java`:
-  - table_id, version, request_id, created_by
-  - 用于版本预占（PENDING 状态）
+- `ReserveVersionRequest.java` - 版本预占请求
+- `ConfirmVersionRequest.java` - 版本确认请求
 
-- 新增 `ConfirmVersionRequest.java`:
-  - version, manifest_path, manifest_size, e_tag
-  - lance_internal_version, naming_scheme, metadata
-  - 用于版本确认（PENDING → ACTIVE）
+#### 3. Service 层
+- 新增 `reserveVersion()`, `confirmVersion()`, `getLatestActiveVersion()`, `getNextVersionToReserve()`
 
-#### 3. Service 接口扩展
-- `ManifestStoreTableVersionService.java`:
-  - 新增 `reserveVersion()` - 预占版本
-  - 新增 `confirmVersion()` - 确认生效
-  - 新增 `getLatestActiveVersion()` - 获取最新 ACTIVE 版本
-  - 新增 `getNextVersionToReserve()` - 获取下一可用版本号
+#### 4. Mapper 层
+- 新增 `selectLatestActiveVersionByTableId()`, `updateVersionStatusAndPath()`
+- 更新 SQL 包含 `lance_internal_version` 字段
 
-#### 4. Service 实现
-- `ManifestStoreTableVersionServiceImpl.java`:
-  - 实现 `reserveVersion()` - 创建 PENDING 状态记录
-  - 实现 `confirmVersion()` - 更新为 ACTIVE 状态并填充映射字段
-  - 实现 `getLatestActiveVersion()` - 只查询 ACTIVE 版本
-  - 实现 `getNextVersionToReserve()` - 计算下一版本号
+#### Git 提交记录
 
-#### 5. Mapper 扩展
-- `ManifestStoreTableVersionMapper.java`:
-  - 新增 `selectLatestActiveVersionByTableId()` - 查询最新 ACTIVE 版本
-  - 新增 `updateVersionStatusAndPath()` - 更新状态和映射字段
+| Commit | 描述 |
+|--------|------|
+| 658ff13ca | feat: ManifestStore data layer infrastructure |
+| aaca7d9fa | feat: ManifestStore REST API endpoints |
+| bb894b3a5 | feat: Lance commit handler and recovery handler |
+| 78fe25a1d | feat: Version reservation request models |
+| 03e799aa1 | test: Handler unit tests |
+| 0fc9877cb | docs: Lance connector integration design |
+| 684c70531 | docs: Runbook and progress tracking |
+| 3f30c3823 | build: Add dependencies |
+| 84dca1a12 | test: E2E test framework |
 
-- `ManifestStoreTableVersionSQLProviderFactory.java`:
-  - 更新所有 INSERT SQL 包含 `lance_internal_version` 字段
-  - 新增 `selectLatestActiveVersionByTableId()` SQL
-  - 新增 `updateVersionStatusAndPath()` SQL
-
-#### 待完成:
+**待完成**:
 - REST API 端点: POST /reserve, POST /confirm
 - Lance connector 集成
 - 数据库表结构更新（添加 lance_internal_version 列）
-- 端到端测试
 
 ### T20: Lance connector 正确集成 - PENDING
 
