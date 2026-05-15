@@ -577,3 +577,75 @@ Next recommended task:
 T4: Single-table version registration API.
 Implement REST API for CreateTableVersion operation.
 Create REST endpoint and request/response models.
+```
+
+### Task T4 completed: Single-table version registration REST API
+
+Status:
+
+```text
+done
+```
+
+What was completed:
+
+- Created CreateTableVersionRequest: Request model with all required fields
+- Created CreateTableVersionResponse: Response model with version details
+- Created ManifestStoreTableVersionOperations: REST endpoint class
+- Implemented 5 REST endpoints:
+  - POST /v1/manifeststore/tableversion/create - create new version
+  - GET /v1/manifeststore/tableversion/{tableId}/latest - get latest version
+  - GET /v1/manifeststore/tableversion/{tableId}/version/{version} - get specific version
+  - GET /v1/manifeststore/tableversion/{tableId}/version/{version}/exists - check existence
+  - GET /v1/manifeststore/tableversion/{tableId}/list - list versions with pagination
+- Added error handling with proper HTTP status codes
+- Added metrics integration with @Timed and @ResponseMetered
+- Verified successful compilation
+
+Files introduced:
+
+```text
+lance/lance-common/src/main/java/org/apache/gravitino/lance/common/model/CreateTableVersionRequest.java
+lance/lance-common/src/main/java/org/apache/gravitino/lance/common/model/CreateTableVersionResponse.java
+lance/lance-rest-server/src/main/java/org/apache/gravitino/lance/service/rest/ManifestStoreTableVersionOperations.java
+```
+
+API endpoints:
+
+```text
+POST   /v1/manifeststore/tableversion/create
+GET    /v1/manifeststore/tableversion/{tableId}/latest
+GET    /v1/manifeststore/tableversion/{tableId}/version/{version}
+GET    /v1/manifeststore/tableversion/{tableId}/version/{version}/exists
+GET    /v1/manifeststore/tableversion/{tableId}/list?page_token=&page_size=10
+```
+
+Error responses:
+
+```text
+400 BAD_REQUEST - invalid_argument
+404 NOT_FOUND - table/version not found
+409 CONFLICT - version_conflict (concurrent write)
+500 INTERNAL_SERVER_ERROR - internal_error
+```
+
+Verification:
+
+```text
+BUILD SUCCESSFUL for :lance:lance-rest-server:compileJava :lance:lance-common:compileJava
+All code compiles successfully
+```
+
+Commit made:
+
+```text
+5e235c192: feat(lance): add ManifestStore REST API endpoints (T4)
+```
+
+Next recommended task:
+
+```text
+T5: Version lookup API (already implemented in T4).
+T6: Audit and request idempotency - add audit log persistence.
+T7: Candidate manifest staging adapter - Lance-side staging path.
+```
