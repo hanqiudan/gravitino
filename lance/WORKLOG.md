@@ -24,6 +24,29 @@ This document tracks the implementation progress of the Lance ManifestStore PoC 
 
 ### 2026-05-14 - Session 2 (Continued from previous session)
 
+#### T10: Batch Version Registration - COMPLETED
+- Created `BatchTableVersionAdapter.java` - atomic multi-table registration
+- Created `BatchException.java` - batch failure exception wrapper
+- Created `TestBatchTableVersionAdapter.java` - 10 unit tests
+- All tests pass: `BUILD SUCCESSFUL in 1m 41s`
+
+Batch operation flow:
+1. Validate all entries
+2. Pre-check conflicts for all tables
+3. Stage all manifests
+4. Register all versions atomically
+5. Commit all manifests
+6. Log audit trail
+
+Tests cover:
+- Success with multiple entries
+- Idempotent request handling
+- Conflict detection
+- Validation error handling
+- Empty/invalid entries
+- BatchEntry construction
+- BatchResult success/idempotent
+
 #### T9: Conflict Handling Adapter - COMPLETED
 - Created `ConflictHandlingAdapter.java` - version conflict detection and resolution
 - Created `TestConflictHandlingAdapter.java` - 14 unit tests
@@ -72,6 +95,15 @@ Tests cover:
 - Fixed Spotless formatting violations
 - Fixed Error Prone `DefaultCharset` warnings by using `StandardCharsets.UTF_8`
 - All tests pass: `BUILD SUCCESSFUL in 1m 22s`
+
+## Test Summary
+
+Total tests implemented and passing: 49 tests
+- T3: 15 tests (ManifestStoreTableVersionService)
+- T7: 18 tests (LocalManifestStagingAdapter)
+- T8: 7 tests (SingleTableCommitAdapter)
+- T9: 14 tests (ConflictHandlingAdapter)
+- T10: 10 tests (BatchTableVersionAdapter)
 
 Tests cover:
 - `testStageManifest` - staging manifest from byte array
