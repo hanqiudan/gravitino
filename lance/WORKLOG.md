@@ -24,6 +24,25 @@ This document tracks the implementation progress of the Lance ManifestStore PoC 
 
 ### 2026-05-14 - Session 2 (Continued from previous session)
 
+#### T9: Conflict Handling Adapter - COMPLETED
+- Created `ConflictHandlingAdapter.java` - version conflict detection and resolution
+- Created `TestConflictHandlingAdapter.java` - 14 unit tests
+- All tests pass: `BUILD SUCCESSFUL in 1m 56s`
+
+Conflict resolution strategies:
+- FAIL_FAST - Immediately throw exception on conflict (default)
+- RETRY - Retry with incremented version number
+- OVERWRITE - Force overwrite existing version
+- WAIT_AND_RETRY - Wait and retry multiple times
+
+Tests cover:
+- Conflict detection (no conflict, version exists, version less than latest)
+- Resolution strategies (FAIL_FAST, RETRY, OVERWRITE)
+- getNextSafeVersion (no existing, with existing)
+- isVersionSafe (true, false)
+- Constructor validation
+- Argument validation
+
 #### T8: Single-table Commit Adapter - COMPLETED
 - Created `SingleTableCommitAdapter.java` - Catalog Intercept Commit pattern implementation
 - Created `CommitException.java` - commit failure exception wrapper
