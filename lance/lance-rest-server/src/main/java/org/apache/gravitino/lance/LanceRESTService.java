@@ -28,11 +28,15 @@ import org.apache.gravitino.auxiliary.GravitinoAuxiliaryService;
 import org.apache.gravitino.lance.common.config.LanceConfig;
 import org.apache.gravitino.lance.common.ops.LanceNamespaceBackend;
 import org.apache.gravitino.lance.common.ops.NamespaceWrapper;
+import org.apache.gravitino.lance.common.session.ManifestStoreSqlSessionFactoryHelper;
+import org.apache.gravitino.lance.common.service.ManifestStoreTableVersionService;
+import org.apache.gravitino.lance.common.service.impl.ManifestStoreTableVersionServiceImpl;
 import org.apache.gravitino.metrics.MetricsSystem;
 import org.apache.gravitino.metrics.source.MetricsSource;
 import org.apache.gravitino.server.web.HttpServerMetricsSource;
 import org.apache.gravitino.server.web.JettyServer;
 import org.apache.gravitino.server.web.JettyServerConfig;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.glassfish.hk2.utilities.binding.AbstractBinder;
 import org.glassfish.jersey.jackson.JacksonFeature;
 import org.glassfish.jersey.server.ResourceConfig;
@@ -70,14 +74,25 @@ public class LanceRESTService implements GravitinoAuxiliaryService {
 
     this.lanceNamespace = loadNamespaceImpl(lanceConfig);
 
+    // Initialize ManifestStore database
+    initManifestStoreDatabase(lanceConfig);
+
     ResourceConfig resourceConfig = new ResourceConfig();
     resourceConfig.register(JacksonFeature.class);
     resourceConfig.packages(LANCE_REST_SPEC_PACKAGE);
+
+    // Get SqlSessionFactory for ManifestStore
+    SqlSessionFactory manifestStoreSqlSessionFactory =
+        ManifestStoreSqlSessionFactoryHelper.getInstance().getSqlSessionFactory();
+    ManifestStoreTableVersionService manifestStoreService =
+        new ManifestStoreTableVersionServiceImpl(manifestStoreSqlSessionFactory);
+
     resourceConfig.register(
         new AbstractBinder() {
           @Override
           protected void configure() {
             bind(lanceNamespace).to(NamespaceWrapper.class).ranked(1);
+            bind(manifestStoreService).to(ManifestStoreTableVersionService.class).ranked(1);
           }
         });
 
@@ -115,6 +130,8 @@ public class LanceRESTService implements GravitinoAuxiliaryService {
     if (lanceNamespace != null) {
       lanceNamespace.close();
     }
+    // Close ManifestStore database connection
+    ManifestStoreSqlSessionFactoryHelper.getInstance().close();
   }
 
   public void join() {
@@ -135,6 +152,17 @@ public class LanceRESTService implements GravitinoAuxiliaryService {
     } catch (Exception e) {
       LOG.error("Error loading namespace implementation for backend type: {}", backendType, e);
       throw new RuntimeException("Failed to load namespace implementation", e);
+    }
+  }
+
+  /** Initialize ManifestStore database connection. */
+  private void initManifestStoreDatabase(LanceConfig lanceConfig) {
+    try {
+      ManifestStoreSqlSessionFactoryHelper.getInstance().init(lanceConfig);
+      LOG.info("ManifestStore database initialized with JDBC URL: {}", lanceConfig.getManifestStoreJdbcUrl());
+    } catch (Exception e) {
+      LOG.error("Failed to initialize ManifestStore database", e);
+      throw new RuntimeException("Failed to initialize ManifestStore database", e);
     }
   }
 }

@@ -52,8 +52,8 @@ public class ManifestStoreTableVersionOperations {
   private final ManifestStoreTableVersionService service;
 
   @Inject
-  public ManifestStoreTableVersionOperations(ManifestStoreTableVersionMapper mapper) {
-    this.service = new ManifestStoreTableVersionServiceImpl(mapper);
+  public ManifestStoreTableVersionOperations(ManifestStoreTableVersionService service) {
+    this.service = service;
   }
 
   /**
