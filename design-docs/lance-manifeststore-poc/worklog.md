@@ -649,3 +649,83 @@ T5: Version lookup API (already implemented in T4).
 T6: Audit and request idempotency - add audit log persistence.
 T7: Candidate manifest staging adapter - Lance-side staging path.
 ```
+
+### Task T5 skipped: Version lookup API (already implemented in T4)
+
+Status:
+
+```text
+skipped
+```
+
+Note: T5 (Version lookup API) was already implemented as part of T4:
+- GET /latest endpoint
+- GET /version/{version} endpoint
+- GET /exists endpoint
+- GET /list endpoint
+
+### Task T6 completed: Audit and request idempotency
+
+Status:
+
+```text
+done
+```
+
+What was completed:
+
+- Created ManifestStoreAuditLogPO: Audit record with all tracking fields
+- Created ManifestStoreAuditLogMapper: MyBatis mapper for audit operations
+- Created ManifestStoreAuditLogSQLProviderFactory: SQL statement generator
+- Created ManifestStoreAuditLogService: Service interface with operation types
+- Created ManifestStoreAuditLogServiceImpl: Implementation with SHA-256 digest
+
+Features implemented:
+- Request replay safety via isRequestProcessed()
+- Audit trail for all version operations
+- Payload integrity verification via SHA-256 digest
+- Operation history per table/version
+- Correlation lookup by request_id
+
+Files introduced:
+
+```text
+lance/lance-common/src/main/java/org/apache/gravitino/lance/common/po/ManifestStoreAuditLogPO.java
+lance/lance-common/src/main/java/org/apache/gravitino/lance/common/mapper/ManifestStoreAuditLogMapper.java
+lance/lance-common/src/main/java/org/apache/gravitino/lance/common/mapper/ManifestStoreAuditLogSQLProviderFactory.java
+lance/lance-common/src/main/java/org/apache/gravitino/lance/common/service/ManifestStoreAuditLogService.java
+lance/lance-common/src/main/java/org/apache/gravitino/lance/common/service/impl/ManifestStoreAuditLogServiceImpl.java
+```
+
+Operation types:
+
+```text
+CREATE_VERSION, GET_VERSION, GET_LATEST_VERSION, LIST_VERSIONS,
+EXISTS_VERSION, BATCH_CREATE, DELETE_VERSION
+```
+
+Result types:
+
+```text
+SUCCESS, FAILURE
+```
+
+Verification:
+
+```text
+BUILD SUCCESSFUL for :lance:lance-common:compileJava
+All code compiles successfully
+```
+
+Commit made:
+
+```text
+8824fdba7: feat(lance): add ManifestStore audit log for request idempotency (T6)
+```
+
+Next recommended task:
+
+```text
+T7: Candidate manifest staging adapter - Lance-side staging path for manifests.
+T8: Single-table commit adapter - Wire Lance commit flow to Gravitino registration.
+```
