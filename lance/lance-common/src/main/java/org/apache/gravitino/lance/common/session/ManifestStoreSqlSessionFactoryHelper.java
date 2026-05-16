@@ -204,4 +204,27 @@ public class ManifestStoreSqlSessionFactoryHelper {
   public boolean isInitialized() {
     return sqlSessionFactory != null;
   }
+
+  /**
+   * Reset the SqlSessionFactory (for testing purposes). This allows re-initialization with
+   * different configuration.
+   */
+  public void reset() {
+    if (sqlSessionFactory != null) {
+      synchronized (ManifestStoreSqlSessionFactoryHelper.class) {
+        if (sqlSessionFactory != null) {
+          try {
+            BasicDataSource dataSource =
+                (BasicDataSource)
+                    sqlSessionFactory.getConfiguration().getEnvironment().getDataSource();
+            dataSource.close();
+            LOG.info("ManifestStore data source closed (reset)");
+          } catch (SQLException e) {
+            LOG.warn("Error closing ManifestStore data source during reset: {}", e.getMessage());
+          }
+          sqlSessionFactory = null;
+        }
+      }
+    }
+  }
 }
