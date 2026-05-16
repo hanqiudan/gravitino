@@ -445,8 +445,476 @@ long version = dataset.version();  // 版本在写入后获取
 - Lance connector 集成
 - 数据库表结构更新（添加 lance_internal_version 列）
 
-### T20: Lance connector 正确集成 - PENDING
+### T20: CommitTable 上层接口实现 - IN PROGRESS
 
-待实现：
-- 在 Lance connector/适配层正确集成 ManifestStore
-- 实现版本预占 → Lance SDK 写入 → 确认生效流程
+**背景**: 
+用户反馈："是不是应该对外提供一个类似一个committabl的接口，而不是版本登记"
+
+**架构关系**:
+```
+CommitTable (方案四, 上层接口): 对外暴露给 Writer/Engine
+    │ 一次调用完成整个提交
+    ▼
+ManifestStore reserve/confirm (方案五, 底层机制): 对内实现版本协调
+```
+
+**已完成**:
+1. `CommitTableService.java` - 上层服务接口
+   - `commitTable(CommitTableRequest)` - 单表提交
+   - `batchCommitTables(List<CommitTableRequest>)` - 批量提交
+
+2. `CommitTableRequest.java` - 请求模型
+   - tableId, tableLocation, operationType
+   - arrowStreamBody, schemaJson, properties
+   - requestId (幂等), createdBy
+   - OperationType: CREATE, APPEND, OVERWRITE, ALTER
+
+3. `CommitTableResult.java` - 结果模型
+   - manifestStoreVersion (外部版本)
+   - lanceInternalVersion (Lance内部版本映射)
+   - manifestPath, manifestSize, eTag
+   - requestId, idempotent, committedAt
+
+4. `CommitTableServiceImpl.java` - 服务实现
+   - 内部流程: reserve → Lance write → confirm
+   - 幂等处理: 检查 requestId 是否已处理
+   - 冲突重试: 版本冲突时自动重试下一个版本
+   - Lance SDK 写入执行
+   - 版本映射建立
+
+5. `CommitTableOperations.java` - REST 端点
+   - POST /v1/committable/commit - 单表提交 (Arrow Stream)
+   - POST /v1/committable/batch-commit - 批量提交 (JSON)
+   - Headers: X-Table-Id, X-Table-Location, X-Operation-Type, X-Request-Id
+
+**关键设计点**:
+- Writer 只需调用一次 commitTable()
+- 内部自动完成 reserve → Lance write → confirm 流程
+- 版本映射: ManifestStore version ↔ Lance internal version
+- 幂等性: 通过 requestId 保证重复请求返回相同结果
+- 冲突处理: 版本冲突时自动重试下一个版本号
+
+**待验证**:
+- 编译检查: lance-common ✓ 成功
+- 编译检查: lance-rest-server (网络问题导致依赖下载失败，非代码问题)
+- 单元测试
+- REST API 集成测试
+
+**编译状态**:
+```
+lance-common: BUILD SUCCESSFUL ✓
+lance-rest-server: BUILD SUCCESSFUL ✓
+```
+
+**修复内容**:
+- ManifestStoreAuditLogService: 添加 RECOVERY 操作类型
+- ManifestStoreSqlSessionFactoryHelper: 添加 TransactionFactory import，修复弃用 API
+- ManifestRecoveryHandler: 修复 listVersions 参数数量
+- CommitTableServiceImpl: 修复 ManifestStoreVersionConflictException 构造函数，移除未使用变量
+- CommitTableOperations: 添加 Produces import
+- lance-rest-server/build.gradle.kts: 添加 mybatis implementation 依赖
+
+### T21: Lance connector 正确集成 - COMPLETED
+
+**已完成**:
+- LanceRESTService 依赖注入配置
+  - 添加 CommitTableService 导入和创建
+  - 绑定 CommitTableService 到 HK2 容器
+- lance-rest-server/build.gradle.kts: 添加 mybatis implementation 依赖
+- 整体构建验证成功: `BUILD SUCCESSFUL`
+
+**依赖注入配置**:
+```java
+// LanceRESTService.java
+ManifestStoreTableVersionService manifestStoreService = 
+    new ManifestStoreTableVersionServiceImpl(manifestStoreSqlSessionFactory);
+
+CommitTableService commitTableService = 
+    new CommitTableServiceImpl(manifestStoreService, lanceNamespace.asTableOps());
+
+resourceConfig.register(new AbstractBinder() {
+    bind(lanceNamespace).to(NamespaceWrapper.class).ranked(1);
+    bind(manifestStoreService).to(ManifestStoreTableVersionService.class).ranked(1);
+    bind(commitTableService).to(CommitTableService.class).ranked(1);
+});
+```
+
+**最终架构**:
+```
+Writer/Engine 调用:
+POST /v1/committable/commit (CommitTableOperations REST端点)
+    │
+    ▼
+CommitTableService (HK2注入)
+    │
+    ▼
+CommitTableServiceImpl
+    ├─ ManifestStoreTableVersionService.reserveVersion() → PENDING
+    ├─ LanceTableOperations.createTable() → Lance write
+    └─ ManifestStoreTableVersionService.confirmVersion() → ACTIVE
+    │
+    ▼
+CommitTableResult (manifestStoreVersion + lanceInternalVersion映射)
+```
+
+**构建状态**:
+```
+lance-common:assemble ✓
+lance:lance-rest-server:assemble ✓
+```
+
+### T22: 单元测试 - COMPLETED
+
+**测试修复内容**:
+
+#### TestCommitTableServiceImpl.java 修复
+- 修复 `confirmVersion` mock 设置，将最后一个参数从 `anyString()` 改为 `isNull()`，因为实际实现传入 null
+- 所有 10 个测试通过
+
+#### TestLanceManifestStoreCommitHandler.java 修复
+- 添加 Mockito 的 `Answer` 模式，让 mock 能动态返回与传入参数匹配的 entry
+- 添加 `FloatingPointPrecision` import 修复 Arrow 类型问题
+- 修复 `testHandleCommit_Success` 中 manifestSize 断言失败问题
+- 所有 11 个测试通过
+
+#### ManifestRecoveryHandler.java 修复
+- 修复 `verifyConsistency` 方法，使其在 `_versions` 目录不存在时仍然检查已注册版本
+- 为 `VerificationResult.inconsistent()` 工厂方法添加了 `verifiedCount` 参数
+
+#### TestManifestRecoveryHandler.java 修复
+- 将所有 `listVersions` mock 的 pageSize 从 100 改为 1000，匹配生产代码
+- 修复 `testVerifyConsistency_MultipleIssues` 测试中的 manifest size 设置
+- 所有 25 个测试通过
+
+#### LanceSparkManifestStoreCommitIT.java 修复
+- 添加缺失的 imports: `List`, `Set`, `UUID`, `Locale`, `Enumeration`, `ArrayList`, `HashSet`, `LinkedHashSet`, `Collections`
+- 修复 `RandomStringUtils.random()` deprecated 方法，使用 `RandomStringUtils.secure().nextAlphabetic()`
+
+#### LanceCommitTableIT.java 修复
+- 添加 `FloatingPointPrecision` import
+- 移除 unused variable `createResult`
+
+**最终测试状态**:
+```
+lance-common:test: 165 tests passed ✓
+lance-rest-server:compileTestJava: BUILD SUCCESSFUL ✓
+```
+
+### T23: E2E 测试环境配置 - COMPLETED
+
+**环境架构**:
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    E2E Test Environment                          │
+├─────────────────────────────────────────────────────────────────┤
+│  ┌──────────────────┐    ┌────────────────────────────────────┐ │
+│  │   Gravitino      │    │   Lance REST Server                │ │
+│  │   Server         │────│   (Auxiliary Service)              │ │
+│  │   (port 2000-    │    │   (port 4000-5000)                 │ │
+│  │   3000)          │    │                                    │ │
+│  └──────────────────┘    └────────────────────────────────────┘ │
+│           │                          │                          │
+│           ▼                          ▼                          │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │              PostgreSQL Container                         │   │
+│  │   - Gravitino metadata store                              │   │
+│  │   - ManifestStore tables                                  │   │
+│  └──────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**配置要点**:
+1. Lance REST Auxiliary Service 自动配置 (MiniGravitino)
+2. ManifestStore PostgreSQL 配置 (测试类 @BeforeAll 设置)
+3. 默认使用 H2 内存数据库（无需 Docker）
+
+**LanceCommitTableIT.java 测试场景**:
+- `testCommitTable_CreateOperation` - CREATE 操作
+- `testCommitTable_AppendOperation` - APPEND 操作
+- `testCommitTable_OverwriteOperation` - OVERWRITE 操作
+- `testCommitTable_Idempotency` - 幂等性测试
+- `testBatchCommitTables` - 批量提交
+
+**E2E 测试状态**:
+```
+Docker: 安装完成 ✓ (WSL Ubuntu 22.04)
+E2E 测试: BLOCKED - Jackson 版本冲突
+  - jackson-module-scala 2.15.2 需要 jackson-databind >= 2.15.0 and < 2.16.0
+  - 项目使用 jackson-databind 2.18.3
+  - 这是 Gravitino 项目级别的依赖问题，不是 CommitTable 实现问题
+```
+
+### T24: 环境验证总结
+
+**已验证**:
+| 项目 | 状态 |
+|------|------|
+| Java 版本 | OpenJDK 17.0.18 ✓ |
+| lance-common 单元测试 | 165 tests passed ✓ |
+| lance-rest-server 编译 | assemble 成功 ✓ |
+| lance-rest-server 测试编译 | compileTestJava 成功 ✓ |
+| Docker 安装 | Docker 29.5.0 ✓ |
+
+**阻塞问题**:
+- Jackson 版本冲突: `jackson-module-scala 2.15.2` 与 `jackson-databind 2.18.3` 不兼容
+- 错误: `Scala module 2.15.2 requires Jackson Databind version >= 2.15.0 and < 2.16.0`
+
+**解决方案选项**:
+1. 升级 jackson-module-scala 到支持 2.18.x 的版本
+2. 降级 jackson-databind 到 2.15.x
+3. 等待 Gravitino 项目解决此依赖冲突
+
+### Session 总结
+
+**本次 Session 完成的工作**:
+
+1. **单元测试修复** - 所有 165 个 lance-common 测试通过
+2. **E2E 测试文件创建** - LanceCommitTableIT.java
+3. **Docker 环境安装** - WSL Ubuntu 22.04 中安装 Docker
+4. **环境配置验证** - 确认配置正确但存在 Jackson 依赖冲突
+
+**文件变更清单**:
+
+| 文件 | 变更类型 |
+|------|----------|
+| TestCommitTableServiceImpl.java | 修复 mock 设置 |
+| TestLanceManifestStoreCommitHandler.java | 修复 Arrow 类型和 Answer 模式 |
+| ManifestRecoveryHandler.java | 修复 verifyConsistency 逻辑 |
+| TestManifestRecoveryHandler.java | 修复 pageSize 和 manifest size |
+| LanceSparkManifestStoreCommitIT.java | 添加缺失 imports |
+| LanceCommitTableIT.java | 新增 E2E 测试文件 |
+
+**下一步**:
+- 解决 Jackson 版本冲突（需要修改 Gravitino 项目级别依赖）
+- 或者等待上游修复后重新运行 E2E 测试
+
+---
+
+### 2026-05-16 - Session 5: 架构重大调整
+
+#### 架构决策：从"预占模式"改为"注册登记模式"
+
+**背景**:
+用户指出当前实现（预占模式）存在关键架构问题：
+1. Lance SDK 不支持外部指定版本号
+2. 预占版本号与 Lance SDK 生成的版本号不一致
+3. 需要维护版本映射关系，违背 Lance 原生语义
+
+**用户建议**:
+采用"注册登记模式"（方案 B）：
+- Writer 先通过 Lance SDK 写入，Lance SDK 自然生成版本号
+- Writer 再向 ManifestStore 注册登记版本
+- 版本号由 Lance SDK 生成，而非 ManifestStore 分配
+
+**决策理由**:
+
+| 维度 | 预占模式（旧设计） | 注册模式（新设计） |
+|------|------------------|------------------|
+| 版本号来源 | ManifestStore 分配 | Lance SDK 生成 |
+| Lance 语义 | ❌ 违背（需外部版本） | ✅ 符合（自然版本） |
+| 版本映射 | ❌ 需要映射 | ✅ 无需映射 |
+| manifest 文件名 | ❌ 可能不匹配 | ✅ 使用 Lance 版本号 |
+| 流程复杂度 | ❌ reserve → write → confirm | ✅ write → register |
+| API 调用次数 | ❌ 2-3 次 | ✅ 1 次 |
+
+**新设计定位**:
+
+Gravitino Lance REST Service 从：
+```
+Lance REST catalog / metadata gateway
+```
+
+增强为：
+```
+Lance table version registry / commit coordinator
+```
+
+**职责分工**:
+
+```
+Lance Runtime / SDK:
+  ✓ 数据写入 (data files, index, deletion files)
+  ✓ manifest 生成
+  ✓ 版本号自然生成 (1, 2, 3...)
+  ✓ transaction 语义 (append, overwrite, delete)
+  ✓ 冲突检测、rebase、重试
+
+Gravitino / ManifestStore:
+  ✓ version 原子登记 (CreateTableVersion)
+  ✓ 版本对外可见性控制
+  ✓ 权限控制
+  ✓ 审计和治理
+  ✓ lineage 和 commit event
+```
+
+#### API 设计调整
+
+**移除的接口**:
+- `POST /reserve` - 版本预占
+- `POST /confirm` - 版本确认
+- `POST /v1/committable/commit` - CommitTable 封装
+
+**新增的接口**:
+- `POST /lance/v1/table/{id}/version/create` - 版本注册（核心）
+- `GET /lance/v1/table/{id}/version/latest` - 获取最新版本
+- `GET /lance/v1/table/{id}/version/{version}` - 查询指定版本
+- `GET /lance/v1/table/{id}/versions` - 列出版本历史
+- `POST /lance/v1/tables/batchCommit` - 批量原子提交
+
+**CreateTableVersion 请求示例**:
+```json
+{
+  "version": 11,                     // Lance SDK 生成的版本号
+  "manifestPath": ".../11.manifest", // Lance SDK 写入的路径
+  "manifestSize": 12345,
+  "eTag": "abc123",
+  "namingScheme": "V2",
+  "idempotencyKey": "job-123-attempt-1"
+}
+```
+
+#### 数据模型调整
+
+**删除的字段**:
+- `lance_internal_version` - 版本映射字段（不再需要）
+- `status PENDING` - 预占状态（直接 CREATED）
+
+**简化的状态**:
+- `CREATED` - 版本已注册生效
+- `DELETED` - 版本已删除
+
+**表名调整**:
+- `manifest_store_table_version` → `lance_table_version`
+
+#### Writer 流程调整
+
+**旧流程（预占模式）**:
+```
+1. 查询 ManifestStore 获取最新版本
+2. 计算下一版本号
+3. 预占版本 (PENDING)
+4. Lance SDK 写入
+5. 确认版本 (ACTIVE)
+6. 建立映射
+```
+
+**新流程（注册模式）**:
+```
+1. Lance SDK 写入 → 自然生成版本号 N
+2. Writer 向 Gravitino 注册版本 N
+3. Gravitino 原子登记（CAS）
+4. 版本 N 对外生效
+```
+
+#### 并发冲突处理
+
+**场景**: 两 Writer 同时基于 v10 提交
+
+```
+T1: Writer A Lance SDK 写入 → 版本 11
+T2: Writer B Lance SDK 写入 → 版本 11（相同版本号）
+T3: Writer A 注册版本 11 → 成功 ✓ (CAS)
+T4: Writer B 注册版本 11 → 失败 ✗ (冲突)
+T5: Writer B Lance rebase → 版本 12 → 注册成功 ✓
+```
+
+**关键**: 通过 PostgreSQL 唯一约束 `(table_id, version)` 实现 CAS
+
+#### 设计文档更新
+
+| 文件 | 更新内容 |
+|------|----------|
+| `docs/design/commit-table-interface-design.md` | 重写为 Lance Table Version Registry 设计 |
+| `docs/design/manifeststore-lance-connector-integration-design.md` | 更新架构为注册模式 |
+
+#### 需要删除的代码
+
+| 文件 | 原因 |
+|------|------|
+| `CommitTableService.java` | 改用 `LanceTableVersionService` |
+| `CommitTableServiceImpl.java` | 改用注册模式实现 |
+| `CommitTableRequest.java` | 改用 `CreateTableVersionRequest` |
+| `CommitTableResult.java` | 改用 `CreateTableVersionResponse` |
+| `ReserveVersionRequest.java` | 不再需要预占 |
+| `ConfirmVersionRequest.java` | 不再需要确认 |
+| `CommitTableOperations.java` | 改用 `LanceTableVersionOperations` |
+
+#### 需要新增的代码
+
+| 文件 | 说明 |
+|------|------|
+| `LanceTableVersionService.java` | 版本注册服务接口 |
+| `LanceTableVersionServiceImpl.java` | 版本注册实现 |
+| `CreateTableVersionRequest.java` | 版本注册请求模型 |
+| `CreateTableVersionResponse.java` | 版本注册响应模型 |
+| `LanceTableVersionPO.java` | 持久化对象（简化版） |
+| `LanceTableVersionMapper.java` | MyBatis Mapper |
+| `LanceTableVersionOperations.java` | REST 端点 |
+| `TableVersionAlreadyExistsException.java` | CAS 冲突异常 |
+
+#### 已完成的代码修改（Session 6）
+
+**新增文件**:
+
+| 文件 | 说明 |
+|------|------|
+| `LanceTableVersionService.java` | 版本注册服务接口 |
+| `LanceTableVersionServiceImpl.java` | 版本注册实现（注册模式） |
+| `LanceTableVersionPO.java` | 持久化对象（简化版，无映射） |
+| `LanceTableVersionMapper.java` | MyBatis Mapper |
+| `LanceTableVersionSQLProviderFactory.java` | SQL Provider |
+| `LanceTableVersionOperations.java` | REST 端点 |
+| `TableVersionAlreadyExistsException.java` | CAS 冲突异常 |
+
+**修改文件**:
+
+| 文件 | 修改内容 |
+|------|----------|
+| `CreateTableVersionRequest.java` | 添加 idempotencyKey、Builder |
+| `CreateTableVersionResponse.java` | 添加 commitTime、idempotent 字段 |
+| `LanceRESTService.java` | 更新依赖注入（新服务） |
+| `ManifestStoreSqlSessionFactoryHelper.java` | 注册新 Mapper |
+
+**删除文件**:
+
+| 文件 | 原因 |
+|------|------|
+| `CommitTableService.java` | 改用 LanceTableVersionService |
+| `CommitTableServiceImpl.java` | 改用注册模式实现 |
+| `CommitTableRequest.java` | 改用 CreateTableVersionRequest |
+| `CommitTableResult.java` | 改用 CreateTableVersionResponse |
+| `ReserveVersionRequest.java` | 不再需要预占 |
+| `ConfirmVersionRequest.java` | 不再需要确认 |
+| `CommitTableOperations.java` | 改用 LanceTableVersionOperations |
+
+**新增数据库脚本**:
+
+| 文件 | 说明 |
+|------|------|
+| `scripts/lance_table_version_schema.sql` | PostgreSQL 表结构 |
+| `scripts/lance_table_version_schema-mysql.sql` | MySQL 表结构 |
+| `scripts/lance_table_version_schema-h2.sql` | H2 表结构（测试用） |
+
+#### 任务完成状态
+
+| 任务 | 状态 |
+|------|------|
+| 设计文档更新 | ✅ COMPLETED |
+| LanceTableVersionService 接口定义 | ✅ COMPLETED |
+| LanceTableVersionServiceImpl 实现 | ✅ COMPLETED |
+| REST 端点开发 | ✅ COMPLETED |
+| 数据库表结构脚本 | ✅ COMPLETED |
+| 删除旧代码 | ✅ COMPLETED |
+| 编译验证 | ⏳ PENDING（需配置 JAVA_HOME） |
+| Lance connector 集成 | ⏳ PENDING |
+| E2E 测试重构 | ⏳ PENDING |
+
+#### 关键参考
+
+用户提供的方案参考：
+- Gravitino 作为 version registry / commit coordinator
+- Lance Runtime 负责 transaction / manifest / rebase
+- 版本生效必须经过 Gravitino CreateTableVersion
+- 幂等设计: idempotencyKey + requestHash
+- 错误语义: CommitUnknown（超时不确定）
+- 权限隔离: 普通 writer 不可直接写 _versions

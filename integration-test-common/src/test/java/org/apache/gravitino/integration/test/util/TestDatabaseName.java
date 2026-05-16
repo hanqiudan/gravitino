@@ -130,5 +130,15 @@ public enum TestDatabaseName {
       return this.name().toLowerCase();
     }
   },
+
+  /** Represents the PostgreSQL database for Lance ManifestStore integration tests. */
+  PG_LANCE_MANIFEST_STORE_IT {
+    /** PostgreSQL only accept lowercase database name */
+    @Override
+    public String toString() {
+      return this.name().toLowerCase();
+    }
+  },
+
   FLINK_HIVE_CATALOG_IT,
 }
