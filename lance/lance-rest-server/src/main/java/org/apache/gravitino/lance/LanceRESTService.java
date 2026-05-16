@@ -28,9 +28,9 @@ import org.apache.gravitino.auxiliary.GravitinoAuxiliaryService;
 import org.apache.gravitino.lance.common.config.LanceConfig;
 import org.apache.gravitino.lance.common.ops.LanceNamespaceBackend;
 import org.apache.gravitino.lance.common.ops.NamespaceWrapper;
+import org.apache.gravitino.lance.common.service.LanceTableVersionService;
+import org.apache.gravitino.lance.common.service.impl.LanceTableVersionServiceImpl;
 import org.apache.gravitino.lance.common.session.ManifestStoreSqlSessionFactoryHelper;
-import org.apache.gravitino.lance.common.service.ManifestStoreTableVersionService;
-import org.apache.gravitino.lance.common.service.impl.ManifestStoreTableVersionServiceImpl;
 import org.apache.gravitino.metrics.MetricsSystem;
 import org.apache.gravitino.metrics.source.MetricsSource;
 import org.apache.gravitino.server.web.HttpServerMetricsSource;
@@ -81,18 +81,17 @@ public class LanceRESTService implements GravitinoAuxiliaryService {
     resourceConfig.register(JacksonFeature.class);
     resourceConfig.packages(LANCE_REST_SPEC_PACKAGE);
 
-    // Get SqlSessionFactory for ManifestStore
-    SqlSessionFactory manifestStoreSqlSessionFactory =
+    // Get SqlSessionFactory for Lance Table Version Registry
+    SqlSessionFactory sqlSessionFactory =
         ManifestStoreSqlSessionFactoryHelper.getInstance().getSqlSessionFactory();
-    ManifestStoreTableVersionService manifestStoreService =
-        new ManifestStoreTableVersionServiceImpl(manifestStoreSqlSessionFactory);
+    LanceTableVersionService versionService = new LanceTableVersionServiceImpl(sqlSessionFactory);
 
     resourceConfig.register(
         new AbstractBinder() {
           @Override
           protected void configure() {
             bind(lanceNamespace).to(NamespaceWrapper.class).ranked(1);
-            bind(manifestStoreService).to(ManifestStoreTableVersionService.class).ranked(1);
+            bind(versionService).to(LanceTableVersionService.class).ranked(1);
           }
         });
 
@@ -159,7 +158,9 @@ public class LanceRESTService implements GravitinoAuxiliaryService {
   private void initManifestStoreDatabase(LanceConfig lanceConfig) {
     try {
       ManifestStoreSqlSessionFactoryHelper.getInstance().init(lanceConfig);
-      LOG.info("ManifestStore database initialized with JDBC URL: {}", lanceConfig.getManifestStoreJdbcUrl());
+      LOG.info(
+          "ManifestStore database initialized with JDBC URL: {}",
+          lanceConfig.getManifestStoreJdbcUrl());
     } catch (Exception e) {
       LOG.error("Failed to initialize ManifestStore database", e);
       throw new RuntimeException("Failed to initialize ManifestStore database", e);

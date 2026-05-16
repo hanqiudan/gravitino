@@ -20,14 +20,17 @@ package org.apache.gravitino.lance.common.session;
 
 import com.google.common.base.Preconditions;
 import java.sql.SQLException;
+import java.time.Duration;
 import org.apache.commons.dbcp2.BasicDataSource;
 import org.apache.gravitino.lance.common.config.LanceConfig;
+import org.apache.gravitino.lance.common.mapper.LanceTableVersionMapper;
 import org.apache.gravitino.lance.common.mapper.ManifestStoreAuditLogMapper;
 import org.apache.gravitino.lance.common.mapper.ManifestStoreTableVersionMapper;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.apache.ibatis.session.SqlSessionFactoryBuilder;
+import org.apache.ibatis.transaction.TransactionFactory;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +40,8 @@ import org.slf4j.LoggerFactory;
  * ManifestStore database operations. It is a singleton class and should be initialized only once.
  */
 public class ManifestStoreSqlSessionFactoryHelper {
-  private static final Logger LOG = LoggerFactory.getLogger(ManifestStoreSqlSessionFactoryHelper.class);
+  private static final Logger LOG =
+      LoggerFactory.getLogger(ManifestStoreSqlSessionFactoryHelper.class);
 
   private static volatile SqlSessionFactory sqlSessionFactory;
   private static final ManifestStoreSqlSessionFactoryHelper INSTANCE =
@@ -83,13 +87,13 @@ public class ManifestStoreSqlSessionFactoryHelper {
       dataSource.setUsername(user);
       dataSource.setPassword(password);
       dataSource.setDefaultAutoCommit(false);
-      dataSource.setMaxWaitMillis(maxWaitMillis);
+      dataSource.setMaxWait(Duration.ofMillis(maxWaitMillis));
       dataSource.setMaxTotal(maxConnections);
       dataSource.setMaxIdle(5);
       dataSource.setMinIdle(0);
       dataSource.setLogAbandoned(true);
       dataSource.setRemoveAbandonedOnBorrow(true);
-      dataSource.setRemoveAbandonedTimeout(60);
+      dataSource.setRemoveAbandonedTimeout(Duration.ofSeconds(60));
       dataSource.setTestOnBorrow(true);
       dataSource.setTestWhileIdle(true);
 
@@ -102,9 +106,11 @@ public class ManifestStoreSqlSessionFactoryHelper {
       // Enable underscore to camel case mapping for e_tag -> eTag conversion
       configuration.setMapUnderscoreToCamelCase(true);
 
-      // Register ManifestStore mappers
+      // Register ManifestStore mappers (legacy - for backward compatibility)
       configuration.addMapper(ManifestStoreTableVersionMapper.class);
       configuration.addMapper(ManifestStoreAuditLogMapper.class);
+      // Register Lance Table Version mappers (new registry pattern)
+      configuration.addMapper(LanceTableVersionMapper.class);
 
       // Create the SqlSessionFactory
       sqlSessionFactory = new SqlSessionFactoryBuilder().build(configuration);
@@ -132,8 +138,7 @@ public class ManifestStoreSqlSessionFactoryHelper {
       }
 
       LOG.info(
-          "Initializing ManifestStore SqlSessionFactory (test mode) with JDBC URL: {}",
-          jdbcUrl);
+          "Initializing ManifestStore SqlSessionFactory (test mode) with JDBC URL: {}", jdbcUrl);
 
       BasicDataSource dataSource = new BasicDataSource();
       dataSource.setUrl(jdbcUrl);
@@ -146,7 +151,8 @@ public class ManifestStoreSqlSessionFactoryHelper {
       dataSource.setMinIdle(0);
 
       TransactionFactory transactionFactory = new JdbcTransactionFactory();
-      Environment environment = new Environment("manifeststore-test", transactionFactory, dataSource);
+      Environment environment =
+          new Environment("manifeststore-test", transactionFactory, dataSource);
 
       Configuration configuration = new Configuration(environment);
       configuration.setMapUnderscoreToCamelCase(true);
@@ -170,16 +176,15 @@ public class ManifestStoreSqlSessionFactoryHelper {
     return sqlSessionFactory;
   }
 
-  /**
-   * Close the SqlSessionFactory and release resources.
-   */
+  /** Close the SqlSessionFactory and release resources. */
   public void close() {
     if (sqlSessionFactory != null) {
       synchronized (ManifestStoreSqlSessionFactoryHelper.class) {
         if (sqlSessionFactory != null) {
           try {
             BasicDataSource dataSource =
-                (BasicDataSource) sqlSessionFactory.getConfiguration().getEnvironment().getDataSource();
+                (BasicDataSource)
+                    sqlSessionFactory.getConfiguration().getEnvironment().getDataSource();
             dataSource.close();
             LOG.info("ManifestStore data source closed");
           } catch (SQLException e) {

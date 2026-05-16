@@ -19,8 +19,14 @@
 package org.apache.gravitino.lance.common.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.Map;
 
-/** Response model for creating a table version in ManifestStore. */
+/**
+ * Response model for CreateTableVersion - version registration result.
+ *
+ * <p>Returned after successful version registration or when idempotency key matches previous
+ * request.
+ */
 public class CreateTableVersionResponse {
 
   @JsonProperty("id")
@@ -44,103 +50,222 @@ public class CreateTableVersionResponse {
   @JsonProperty("naming_scheme")
   private String namingScheme;
 
+  @JsonProperty("metadata")
+  private Map<String, String> metadata;
+
   @JsonProperty("status")
   private String status;
 
-  @JsonProperty("created_at")
-  private Long createdAt;
+  @JsonProperty("commit_time")
+  private Long commitTime;
 
   @JsonProperty("created_by")
   private String createdBy;
 
-  @JsonProperty("request_id")
-  private String requestId;
+  @JsonProperty("idempotency_key")
+  private String idempotencyKey;
 
+  @JsonProperty("idempotent")
+  private boolean idempotent;
+
+  // Getters
   public Long getId() {
     return id;
-  }
-
-  public void setId(Long id) {
-    this.id = id;
   }
 
   public String getTableId() {
     return tableId;
   }
 
-  public void setTableId(String tableId) {
-    this.tableId = tableId;
-  }
-
   public Long getVersion() {
     return version;
-  }
-
-  public void setVersion(Long version) {
-    this.version = version;
   }
 
   public String getManifestPath() {
     return manifestPath;
   }
 
-  public void setManifestPath(String manifestPath) {
-    this.manifestPath = manifestPath;
-  }
-
   public Long getManifestSize() {
     return manifestSize;
-  }
-
-  public void setManifestSize(Long manifestSize) {
-    this.manifestSize = manifestSize;
   }
 
   public String getETag() {
     return eTag;
   }
 
-  public void setETag(String eTag) {
-    this.eTag = eTag;
-  }
-
   public String getNamingScheme() {
     return namingScheme;
   }
 
-  public void setNamingScheme(String namingScheme) {
-    this.namingScheme = namingScheme;
+  public Map<String, String> getMetadata() {
+    return metadata;
   }
 
   public String getStatus() {
     return status;
   }
 
-  public void setStatus(String status) {
-    this.status = status;
-  }
-
-  public Long getCreatedAt() {
-    return createdAt;
-  }
-
-  public void setCreatedAt(Long createdAt) {
-    this.createdAt = createdAt;
+  public Long getCommitTime() {
+    return commitTime;
   }
 
   public String getCreatedBy() {
     return createdBy;
   }
 
+  public String getIdempotencyKey() {
+    return idempotencyKey;
+  }
+
+  public boolean isIdempotent() {
+    return idempotent;
+  }
+
+  // Setters (for JSON serialization)
+  public void setId(Long id) {
+    this.id = id;
+  }
+
+  public void setTableId(String tableId) {
+    this.tableId = tableId;
+  }
+
+  public void setVersion(Long version) {
+    this.version = version;
+  }
+
+  public void setManifestPath(String manifestPath) {
+    this.manifestPath = manifestPath;
+  }
+
+  public void setManifestSize(Long manifestSize) {
+    this.manifestSize = manifestSize;
+  }
+
+  public void setETag(String eTag) {
+    this.eTag = eTag;
+  }
+
+  public void setNamingScheme(String namingScheme) {
+    this.namingScheme = namingScheme;
+  }
+
+  public void setMetadata(Map<String, String> metadata) {
+    this.metadata = metadata;
+  }
+
+  public void setStatus(String status) {
+    this.status = status;
+  }
+
+  public void setCommitTime(Long commitTime) {
+    this.commitTime = commitTime;
+  }
+
   public void setCreatedBy(String createdBy) {
     this.createdBy = createdBy;
   }
 
+  public void setIdempotencyKey(String idempotencyKey) {
+    this.idempotencyKey = idempotencyKey;
+  }
+
+  public void setIdempotent(boolean idempotent) {
+    this.idempotent = idempotent;
+  }
+
+  // Legacy compatibility methods
+  public Long getCreatedAt() {
+    return commitTime;
+  }
+
+  public void setCreatedAt(Long createdAt) {
+    this.commitTime = createdAt;
+  }
+
   public String getRequestId() {
-    return requestId;
+    return idempotencyKey;
   }
 
   public void setRequestId(String requestId) {
-    this.requestId = requestId;
+    this.idempotencyKey = requestId;
+  }
+
+  /** Builder for CreateTableVersionResponse. */
+  public static Builder builder() {
+    return new Builder();
+  }
+
+  public static class Builder {
+    private final CreateTableVersionResponse response = new CreateTableVersionResponse();
+
+    public Builder id(Long id) {
+      response.setId(id);
+      return this;
+    }
+
+    public Builder tableId(String tableId) {
+      response.setTableId(tableId);
+      return this;
+    }
+
+    public Builder version(Long version) {
+      response.setVersion(version);
+      return this;
+    }
+
+    public Builder manifestPath(String manifestPath) {
+      response.setManifestPath(manifestPath);
+      return this;
+    }
+
+    public Builder manifestSize(Long manifestSize) {
+      response.setManifestSize(manifestSize);
+      return this;
+    }
+
+    public Builder eTag(String eTag) {
+      response.setETag(eTag);
+      return this;
+    }
+
+    public Builder namingScheme(String namingScheme) {
+      response.setNamingScheme(namingScheme);
+      return this;
+    }
+
+    public Builder metadata(Map<String, String> metadata) {
+      response.setMetadata(metadata);
+      return this;
+    }
+
+    public Builder status(String status) {
+      response.setStatus(status);
+      return this;
+    }
+
+    public Builder commitTime(Long commitTime) {
+      response.setCommitTime(commitTime);
+      return this;
+    }
+
+    public Builder createdBy(String createdBy) {
+      response.setCreatedBy(createdBy);
+      return this;
+    }
+
+    public Builder idempotencyKey(String idempotencyKey) {
+      response.setIdempotencyKey(idempotencyKey);
+      return this;
+    }
+
+    public Builder idempotent(boolean idempotent) {
+      response.setIdempotent(idempotent);
+      return this;
+    }
+
+    public CreateTableVersionResponse build() {
+      return response;
+    }
   }
 }
