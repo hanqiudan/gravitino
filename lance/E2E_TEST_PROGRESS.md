@@ -398,30 +398,34 @@ CREATE UNIQUE INDEX idx_audit_request_id ON manifest_store_audit_log(request_id)
 | Phase 3 | E2E Test Implementation | ✅ COMPLETED |
 | Phase 4 | Commit Adapters | ✅ COMPLETED |
 | Phase 5 | Recovery and Cleanup | ✅ COMPLETED |
-| Phase 6 | Lance Connector Integration | ⏳ NEEDS REFACTORING |
+| Phase 6 | Lance Connector Integration | ✅ COMPLETED |
+| Phase 7 | LanceTableVersionClient | ✅ COMPLETED |
+| Phase 8 | E2E Validation (LanceTableVersionIT) | ✅ ENABLED |
 
-### 架构问题说明
+### 架构更新：Register Pattern (方案七)
 
-之前 Session 6 的实现存在架构问题：
-- **错误位置**: 在 Lance REST Server 层（事后记录），而非版本预占控制
-- **错误流程**: Lance SDK 先写入版本 → ManifestStore 事后记录
-- **违背设计**: 方案五要求 ManifestStore 作为版本生效的 gatekeeper
+经过 Lance SDK 调研（详见 `lance/docs/design/manifeststore-lance-connector-integration-design.md`），
+确定采用 Register Pattern 而非 Reserve-Confirm Pattern：
 
-### 正确的架构设计
+**调研结论**:
+- Lance SDK 不支持外部版本号指定
+- manifest 文件命名固定为 `_versions/{version}.manifest`
+- 版本号由 Lance SDK 内部生成
 
-详见: `lance/docs/design/manifeststore-lance-connector-integration-design.md`
-
-正确流程：
+**Register Pattern 流程**:
 ```
-1. Writer 查询 ManifestStore 获取最新版本
-2. Writer 计算下一版本号 = latest + 1
-3. Writer 向 ManifestStore 预占版本 (PENDING 状态)
-4. 预占成功 → Writer 拥有提交权
-5. 预占失败 → 版本冲突，重新计算
-6. Writer 生成候选 manifest（带预占版本号）
-7. Writer 写入 data files 和 manifest
-8. Writer 确认版本生效 (ACTIVE 状态)
+1. Writer 通过 Lance SDK 写入数据
+2. Lance SDK 自然生成版本号 N
+3. Lance SDK 写入 manifest 到 _versions/N.manifest
+4. Writer 向 Gravitino 注册版本 N
+5. Gravitino 原子登记 version -> manifest_path
+6. 版本 N 正式生效，后续读取可见
 ```
+
+**核心设计**:
+- 版本号归属权：Lance SDK（Gravitino 仅负责登记）
+- CAS并发控制：数据库唯一约束 `(table_id, version)`
+- 幂等性：`idempotencyKey` 保证重试安全
 
 ### Total Implementation
 
@@ -430,18 +434,27 @@ CREATE UNIQUE INDEX idx_audit_request_id ON manifest_store_audit_log(request_id)
 - **Total Tests**: 143+ tests
 - **Documentation**: 4 documents (WORKLOG, E2E_TEST_PROGRESS, MANIFESTSTORE_RUNBOOK, design)
 
-### Key Components
+### Key Components (Register Pattern)
 
 | Component | Purpose |
 |-----------|---------|
-| ManifestStoreTableVersionService | Version registration and retrieval |
-| ManifestStoreAuditLogService | Audit trail logging |
-| LanceManifestStoreCommitHandler | Lance commit coordination |
-| ManifestRecoveryHandler | Recovery and cleanup |
-| ManifestStoreIntegrationAdapter | Lance SDK integration bridge |
-| ManifestStoreTableVersionOperations | REST API endpoints |
-| ManifestStoreSqlSessionFactoryHelper | MyBatis database factory |
-| LanceConfig | JDBC configuration |
+| LanceTableVersionService | Version registration and retrieval (NEW) |
+| LanceTableVersionMapper | MyBatis mapper for lance_table_version |
+| LanceTableVersionPO | Persistent object for version records |
+| LanceTableVersionOperations | REST API endpoints: /lance/v1/table/{id}/version/* |
+| LanceTableVersionClient | HTTP client for version registration calls |
+| ManifestStoreSqlSessionFactoryHelper | MyBatis SqlSessionFactory singleton |
+| LanceConfig | JDBC configuration for ManifestStore database |
+
+### Deprecated Components (Old Reserve-Confirm Pattern)
+
+| Component | Status | Replacement |
+|-----------|--------|-------------|
+| ManifestStoreTableVersionService | ❌ DEPRECATED | LanceTableVersionService |
+| ManifestStoreAuditLogService | ❌ DEPRECATED | Removed (audit in service layer) |
+| LanceManifestStoreCommitHandler | ❌ DEPRECATED | Writer calls LanceTableVersionClient directly |
+| ManifestStoreIntegrationAdapter | ❌ DEPRECATED | Removed (integration at Lance SDK level) |
+| ManifestStoreTableVersionOperations | ❌ DEPRECATED | LanceTableVersionOperations |
 
 ---
 
