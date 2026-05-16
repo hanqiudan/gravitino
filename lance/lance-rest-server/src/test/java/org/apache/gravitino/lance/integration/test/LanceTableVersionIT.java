@@ -46,14 +46,13 @@ import org.slf4j.LoggerFactory;
 /**
  * Integration test for Lance Table Version REST API (Register Pattern).
  *
- * <p>Tests the new REST API endpoints: - POST /lance/v1/table/{id}/version/create - GET
- * /lance/v1/table/{id}/version/latest - GET /lance/v1/table/{id}/version/{version} - GET
- * /lance/v1/table/{id}/version/{version}/exists - GET /lance/v1/table/{id}/version/list
- *
- * <p>DISABLED: Needs database schema auto-creation and REST service startup verification.
+ * <p>Tests the new REST API endpoints:
+ * - POST /lance/v1/table/{id}/version/create
+ * - GET /lance/v1/table/{id}/version/latest
+ * - GET /lance/v1/table/{id}/version/{version}
+ * - GET /lance/v1/table/{id}/version/{version}/exists
+ * - GET /lance/v1/table/{id}/version/list
  */
-@org.junit.jupiter.api.Disabled(
-    "Needs database schema auto-creation and REST service startup verification")
 public class LanceTableVersionIT extends BaseIT {
 
   private static final Logger LOG = LoggerFactory.getLogger(LanceTableVersionIT.class);
