@@ -18,10 +18,18 @@
  */
 package org.apache.gravitino.lance.common.handler;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -84,8 +92,8 @@ class TestManifestRecoveryHandler {
     Files.createDirectories(versionsDir);
 
     // Create registered manifest files
-    Files.write(versionsDir.resolve("1.manifest"), "content1".getBytes());
-    Files.write(versionsDir.resolve("2.manifest"), "content2".getBytes());
+    Files.write(versionsDir.resolve("1.manifest"), "content1".getBytes(StandardCharsets.UTF_8));
+    Files.write(versionsDir.resolve("2.manifest"), "content2".getBytes(StandardCharsets.UTF_8));
 
     // All versions are registered
     when(versionService.versionExists(tableId, 1L)).thenReturn(true);
@@ -109,9 +117,10 @@ class TestManifestRecoveryHandler {
     Files.createDirectories(versionsDir);
 
     // Create manifest files
-    Files.write(versionsDir.resolve("1.manifest"), "content1".getBytes());
-    Files.write(versionsDir.resolve("2.manifest"), "content2".getBytes());
-    Files.write(versionsDir.resolve("3.manifest"), "content3".getBytes()); // Orphan
+    Files.write(versionsDir.resolve("1.manifest"), "content1".getBytes(StandardCharsets.UTF_8));
+    Files.write(versionsDir.resolve("2.manifest"), "content2".getBytes(StandardCharsets.UTF_8));
+    Files.write(
+        versionsDir.resolve("3.manifest"), "content3".getBytes(StandardCharsets.UTF_8)); // Orphan
 
     // Only versions 1 and 2 are registered
     when(versionService.versionExists(tableId, 1L)).thenReturn(true);
@@ -130,11 +139,18 @@ class TestManifestRecoveryHandler {
     assertFalse(Files.exists(versionsDir.resolve("3.manifest")));
 
     // Verify audit log was called for cleanup
-    verify(auditLogService).logAudit(
-        anyString(), eq(tableId), eq(3L), eq("manifest-recovery-handler"), isNull(),
-        eq(ManifestStoreAuditLogService.OperationType.DELETE_VERSION),
-        eq(ManifestStoreAuditLogService.ResultType.SUCCESS),
-        eq("ORPHAN_CLEANUP"), eq("N/A"), anyString());
+    verify(auditLogService)
+        .logAudit(
+            anyString(),
+            eq(tableId),
+            eq(3L),
+            eq("manifest-recovery-handler"),
+            isNull(),
+            eq(ManifestStoreAuditLogService.OperationType.DELETE_VERSION),
+            eq(ManifestStoreAuditLogService.ResultType.SUCCESS),
+            eq("ORPHAN_CLEANUP"),
+            eq("N/A"),
+            anyString());
   }
 
   @Test
@@ -144,8 +160,8 @@ class TestManifestRecoveryHandler {
     Files.createDirectories(versionsDir);
 
     // Create manifest files (all unregistered)
-    Files.write(versionsDir.resolve("1.manifest"), "content1".getBytes());
-    Files.write(versionsDir.resolve("2.manifest"), "content2".getBytes());
+    Files.write(versionsDir.resolve("1.manifest"), "content1".getBytes(StandardCharsets.UTF_8));
+    Files.write(versionsDir.resolve("2.manifest"), "content2".getBytes(StandardCharsets.UTF_8));
 
     when(versionService.versionExists(tableId, 1L)).thenReturn(false);
     when(versionService.versionExists(tableId, 2L)).thenReturn(false);
@@ -175,13 +191,10 @@ class TestManifestRecoveryHandler {
 
     // Null tableLocation
     assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.cleanupOrphanManifests("table", null));
+        IllegalArgumentException.class, () -> handler.cleanupOrphanManifests("table", null));
 
     // Empty tableLocation
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.cleanupOrphanManifests("table", ""));
+    assertThrows(IllegalArgumentException.class, () -> handler.cleanupOrphanManifests("table", ""));
   }
 
   // ========== Cleanup Staging Directory Tests ==========
@@ -204,9 +217,12 @@ class TestManifestRecoveryHandler {
     Files.createDirectories(stagingDir);
 
     // Create staged files
-    Files.write(stagingDir.resolve("staged1.manifest"), "staged content1".getBytes());
-    Files.write(stagingDir.resolve("staged2.tmp"), "temp content".getBytes());
-    Files.write(stagingDir.resolve("other.txt"), "other content".getBytes()); // Non-manifest file
+    Files.write(
+        stagingDir.resolve("staged1.manifest"), "staged content1".getBytes(StandardCharsets.UTF_8));
+    Files.write(stagingDir.resolve("staged2.tmp"), "temp content".getBytes(StandardCharsets.UTF_8));
+    Files.write(
+        stagingDir.resolve("other.txt"),
+        "other content".getBytes(StandardCharsets.UTF_8)); // Non-manifest file
 
     CleanupResult result = handler.cleanupStagingDirectory(tableId, tempDir.toString());
 
@@ -229,8 +245,7 @@ class TestManifestRecoveryHandler {
 
     // Empty tableLocation
     assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.cleanupStagingDirectory("table", ""));
+        IllegalArgumentException.class, () -> handler.cleanupStagingDirectory("table", ""));
   }
 
   // ========== Verify Consistency Tests ==========
@@ -255,16 +270,19 @@ class TestManifestRecoveryHandler {
     // Create manifest files
     Path manifest1 = versionsDir.resolve("1.manifest");
     Path manifest2 = versionsDir.resolve("2.manifest");
-    byte[] content1 = "content1 with some size".getBytes();
-    byte[] content2 = "content2 with different size".getBytes();
+    byte[] content1 = "content1 with some size".getBytes(StandardCharsets.UTF_8);
+    byte[] content2 = "content2 with different size".getBytes(StandardCharsets.UTF_8);
     Files.write(manifest1, content1);
     Files.write(manifest2, content2);
 
     // Setup registered versions
-    ManifestStoreTableVersionPO entry1 = createMockEntry(1L, tableId, manifest1.toString(), content1.length);
-    ManifestStoreTableVersionPO entry2 = createMockEntry(2L, tableId, manifest2.toString(), content2.length);
+    ManifestStoreTableVersionPO entry1 =
+        createMockEntry(1L, tableId, manifest1.toString(), (long) content1.length);
+    ManifestStoreTableVersionPO entry2 =
+        createMockEntry(2L, tableId, manifest2.toString(), (long) content2.length);
 
-    when(versionService.listVersions(tableId)).thenReturn(Arrays.asList(entry1, entry2));
+    when(versionService.listVersions(tableId, null, 1000))
+        .thenReturn(Arrays.asList(entry1, entry2));
     when(versionService.versionExists(tableId, 1L)).thenReturn(true);
     when(versionService.versionExists(tableId, 2L)).thenReturn(true);
 
@@ -281,8 +299,10 @@ class TestManifestRecoveryHandler {
     String tableId = "test.table";
 
     // Registered version but manifest file doesn't exist
-    ManifestStoreTableVersionPO entry = createMockEntry(1L, tableId, "/nonexistent/path.manifest", 1024L);
-    when(versionService.listVersions(tableId)).thenReturn(Collections.singletonList(entry));
+    ManifestStoreTableVersionPO entry =
+        createMockEntry(1L, tableId, "/nonexistent/path.manifest", 1024L);
+    when(versionService.listVersions(tableId, null, 1000))
+        .thenReturn(Collections.singletonList(entry));
 
     VerificationResult result = handler.verifyConsistency(tableId, tempDir.toString());
 
@@ -303,12 +323,14 @@ class TestManifestRecoveryHandler {
 
     // Create manifest file
     Path manifest1 = versionsDir.resolve("1.manifest");
-    byte[] content = "actual content".getBytes();
+    byte[] content = "actual content".getBytes(StandardCharsets.UTF_8);
     Files.write(manifest1, content);
 
     // Registered with different size
-    ManifestStoreTableVersionPO entry = createMockEntry(1L, tableId, manifest1.toString(), 9999L); // Wrong size
-    when(versionService.listVersions(tableId)).thenReturn(Collections.singletonList(entry));
+    ManifestStoreTableVersionPO entry =
+        createMockEntry(1L, tableId, manifest1.toString(), 9999L); // Wrong size
+    when(versionService.listVersions(tableId, null, 1000))
+        .thenReturn(Collections.singletonList(entry));
     when(versionService.versionExists(tableId, 1L)).thenReturn(true);
 
     VerificationResult result = handler.verifyConsistency(tableId, tempDir.toString());
@@ -329,9 +351,10 @@ class TestManifestRecoveryHandler {
     Files.createDirectories(versionsDir);
 
     // Create manifest file that's not registered
-    Files.write(versionsDir.resolve("5.manifest"), "orphan content".getBytes());
+    Files.write(
+        versionsDir.resolve("5.manifest"), "orphan content".getBytes(StandardCharsets.UTF_8));
 
-    when(versionService.listVersions(tableId)).thenReturn(Collections.emptyList());
+    when(versionService.listVersions(tableId, null, 1000)).thenReturn(Collections.emptyList());
     when(versionService.versionExists(tableId, 5L)).thenReturn(false);
 
     VerificationResult result = handler.verifyConsistency(tableId, tempDir.toString());
@@ -352,17 +375,23 @@ class TestManifestRecoveryHandler {
     Files.createDirectories(versionsDir);
 
     // Create some manifest files
-    Files.write(versionsDir.resolve("2.manifest"), "v2 content".getBytes());
-    Files.write(versionsDir.resolve("3.manifest"), "orphan content".getBytes()); // Unregistered
+    byte[] v2Content = "v2 content".getBytes(StandardCharsets.UTF_8);
+    Files.write(versionsDir.resolve("2.manifest"), v2Content);
+    Files.write(
+        versionsDir.resolve("3.manifest"),
+        "orphan content".getBytes(StandardCharsets.UTF_8)); // Unregistered
 
     // v1 is registered but file missing
     // v2 is registered and exists
     // v3 is unregistered orphan
 
     ManifestStoreTableVersionPO entry1 = createMockEntry(1L, tableId, "/missing/1.manifest", 100L);
-    ManifestStoreTableVersionPO entry2 = createMockEntry(2L, tableId, versionsDir.resolve("2.manifest").toString(), 1000L);
+    ManifestStoreTableVersionPO entry2 =
+        createMockEntry(
+            2L, tableId, versionsDir.resolve("2.manifest").toString(), (long) v2Content.length);
 
-    when(versionService.listVersions(tableId)).thenReturn(Arrays.asList(entry1, entry2));
+    when(versionService.listVersions(tableId, null, 1000))
+        .thenReturn(Arrays.asList(entry1, entry2));
     when(versionService.versionExists(tableId, 1L)).thenReturn(false);
     when(versionService.versionExists(tableId, 2L)).thenReturn(true);
     when(versionService.versionExists(tableId, 3L)).thenReturn(false);
@@ -378,13 +407,10 @@ class TestManifestRecoveryHandler {
   void testVerifyConsistency_InvalidArguments() {
     // Null tableId
     assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.verifyConsistency(null, tempDir.toString()));
+        IllegalArgumentException.class, () -> handler.verifyConsistency(null, tempDir.toString()));
 
     // Empty tableLocation
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.verifyConsistency("table", ""));
+    assertThrows(IllegalArgumentException.class, () -> handler.verifyConsistency("table", ""));
   }
 
   // ========== Recover Failed Commit Tests ==========
@@ -400,8 +426,10 @@ class TestManifestRecoveryHandler {
     Files.createDirectories(stagingDir);
     Files.createDirectories(versionsDir);
 
-    Files.write(stagingDir.resolve("staged.manifest"), "staged content".getBytes());
-    Files.write(versionsDir.resolve("999.manifest"), "orphan content".getBytes());
+    Files.write(
+        stagingDir.resolve("staged.manifest"), "staged content".getBytes(StandardCharsets.UTF_8));
+    Files.write(
+        versionsDir.resolve("999.manifest"), "orphan content".getBytes(StandardCharsets.UTF_8));
 
     when(versionService.versionExists(tableId, 999L)).thenReturn(false);
 
@@ -417,11 +445,18 @@ class TestManifestRecoveryHandler {
     assertFalse(Files.exists(stagingDir.resolve("staged.manifest")));
 
     // Verify audit log was called for recovery
-    verify(auditLogService).logAudit(
-        anyString(), eq(tableId), isNull(), eq("manifest-recovery-handler"), isNull(),
-        eq(ManifestStoreAuditLogService.OperationType.RECOVERY),
-        eq(ManifestStoreAuditLogService.ResultType.SUCCESS),
-        eq("COMMIT_FAILURE"), eq("N/A"), anyString());
+    verify(auditLogService)
+        .logAudit(
+            anyString(),
+            eq(tableId),
+            isNull(),
+            eq("manifest-recovery-handler"),
+            isNull(),
+            eq(ManifestStoreAuditLogService.OperationType.RECOVERY),
+            eq(ManifestStoreAuditLogService.ResultType.SUCCESS),
+            eq("COMMIT_FAILURE"),
+            eq("N/A"),
+            anyString());
   }
 
   @Test
@@ -446,8 +481,7 @@ class TestManifestRecoveryHandler {
 
     // Empty tableLocation
     assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.recoverFailedCommit("table", "", "request"));
+        IllegalArgumentException.class, () -> handler.recoverFailedCommit("table", "", "request"));
   }
 
   // ========== Constructor Tests ==========
@@ -455,15 +489,13 @@ class TestManifestRecoveryHandler {
   @Test
   void testConstructor_NullVersionService() {
     assertThrows(
-        IllegalArgumentException.class,
-        () -> new ManifestRecoveryHandler(null, auditLogService));
+        IllegalArgumentException.class, () -> new ManifestRecoveryHandler(null, auditLogService));
   }
 
   @Test
   void testConstructor_NullAuditLogService() {
     assertThrows(
-        IllegalArgumentException.class,
-        () -> new ManifestRecoveryHandler(versionService, null));
+        IllegalArgumentException.class, () -> new ManifestRecoveryHandler(versionService, null));
   }
 
   // ========== Result Classes Tests ==========
@@ -493,10 +525,9 @@ class TestManifestRecoveryHandler {
     assertTrue(consistent.isConsistent());
     assertEquals(10, consistent.getVerifiedCount());
 
-    List<ConsistencyIssue> issues = Arrays.asList(
-        ConsistencyIssue.missingManifestFile("table", 1L, "/path")
-    );
-    VerificationResult inconsistent = VerificationResult.inconsistent("table", issues);
+    List<ConsistencyIssue> issues =
+        Arrays.asList(ConsistencyIssue.missingManifestFile("table", 1L, "/path"));
+    VerificationResult inconsistent = VerificationResult.inconsistent("table", 0, issues);
     assertFalse(inconsistent.isConsistent());
     assertEquals(1, inconsistent.getIssues().size());
 
@@ -511,7 +542,8 @@ class TestManifestRecoveryHandler {
     assertEquals(IssueType.MISSING_MANIFEST_FILE, missing.getType());
     assertEquals(1L, missing.getVersion());
 
-    ConsistencyIssue unregistered = ConsistencyIssue.unregisteredManifest("table", 2L, "/unregistered/path");
+    ConsistencyIssue unregistered =
+        ConsistencyIssue.unregisteredManifest("table", 2L, "/unregistered/path");
     assertEquals(IssueType.UNREGISTERED_MANIFEST, unregistered.getType());
 
     ConsistencyIssue sizeMismatch = ConsistencyIssue.sizeMismatch("table", 3L, 100L, 200L);
@@ -548,7 +580,9 @@ class TestManifestRecoveryHandler {
     VerificationResult verify = VerificationResult.consistent("table", 10);
     assertTrue(verify.toString().contains("verifiedCount=10"));
 
-    RecoveryResult recovery = RecoveryResult.success("table", "req", CleanupResult.noOrphans("t"), CleanupResult.noOrphans("t"));
+    RecoveryResult recovery =
+        RecoveryResult.success(
+            "table", "req", CleanupResult.noOrphans("t"), CleanupResult.noOrphans("t"));
     assertTrue(recovery.toString().contains("requestId=req"));
 
     ConsistencyIssue issue = ConsistencyIssue.missingManifestFile("table", 1L, "/path");
@@ -557,17 +591,20 @@ class TestManifestRecoveryHandler {
 
   // ========== Helper Methods ==========
 
-  private ManifestStoreTableVersionPO createMockEntry(Long version, String tableId, String manifestPath, Long size) {
-    ManifestStoreTableVersionPO entry = new ManifestStoreTableVersionPO();
-    entry.setId(version);
-    entry.setTableId(tableId);
-    entry.setVersion(version);
-    entry.setManifestPath(manifestPath);
-    entry.setManifestSize(size);
-    entry.setETag("etag-" + version);
-    entry.setRequestId("request-" + version);
-    entry.setCreatedAt(System.currentTimeMillis());
-    entry.setCreatedBy("lance-commit-handler");
-    return entry;
+  private ManifestStoreTableVersionPO createMockEntry(
+      Long version, String tableId, String manifestPath, Long size) {
+    return ManifestStoreTableVersionPO.builder()
+        .withId(version)
+        .withTableId(tableId)
+        .withVersion(version)
+        .withManifestPath(manifestPath)
+        .withManifestSize(size)
+        .withETag("etag-" + version)
+        .withRequestId("request-" + version)
+        .withCreatedAt(System.currentTimeMillis())
+        .withCreatedBy("lance-commit-handler")
+        .withStatus(ManifestStoreTableVersionPO.Status.ACTIVE.getValue())
+        .withDeletedAt(0L)
+        .build();
   }
 }

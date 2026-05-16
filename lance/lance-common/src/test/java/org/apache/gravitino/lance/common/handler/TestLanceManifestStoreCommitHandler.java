@@ -18,11 +18,22 @@
  */
 package org.apache.gravitino.lance.common.handler;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.apache.gravitino.lance.common.exception.ManifestStoreVersionConflictException;
@@ -35,6 +46,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.mockito.invocation.InvocationOnMock;
+import org.mockito.stubbing.Answer;
 
 /** Unit tests for LanceManifestStoreCommitHandler. */
 class TestLanceManifestStoreCommitHandler {
@@ -62,14 +75,13 @@ class TestLanceManifestStoreCommitHandler {
   void testHandleCommit_Success() throws IOException {
     String tableId = "test_catalog.test_schema.test_table";
     String tableLocation = tempDir.toString();
-    byte[] manifestContent = "test manifest content".getBytes();
+    byte[] manifestContent = "test manifest content".getBytes(StandardCharsets.UTF_8);
     String requestId = "request-001";
 
     // Setup mocks
     when(auditLogService.isRequestProcessed(requestId)).thenReturn(false);
     when(versionService.getLatestVersion(tableId)).thenReturn(null); // First version
 
-    ManifestStoreTableVersionPO expectedEntry = createMockEntry(1L, tableId);
     when(versionService.createTableVersion(
             eq(tableId),
             eq(1L),
@@ -80,7 +92,30 @@ class TestLanceManifestStoreCommitHandler {
             isNull(),
             eq(requestId),
             eq("lance-commit-handler")))
-        .thenReturn(expectedEntry);
+        .thenAnswer(
+            new Answer<ManifestStoreTableVersionPO>() {
+              @Override
+              public ManifestStoreTableVersionPO answer(InvocationOnMock invocation) {
+                Long version = invocation.getArgument(1);
+                String manifestPath = invocation.getArgument(2);
+                Long manifestSize = invocation.getArgument(3);
+                String eTag = invocation.getArgument(4);
+                String requestId = invocation.getArgument(7);
+                return ManifestStoreTableVersionPO.builder()
+                    .withId(1L)
+                    .withTableId(tableId)
+                    .withVersion(version)
+                    .withManifestPath(manifestPath)
+                    .withManifestSize(manifestSize)
+                    .withETag(eTag)
+                    .withRequestId(requestId)
+                    .withCreatedAt(System.currentTimeMillis())
+                    .withCreatedBy("lance-commit-handler")
+                    .withStatus(ManifestStoreTableVersionPO.Status.ACTIVE.getValue())
+                    .withDeletedAt(0L)
+                    .build();
+              }
+            });
 
     when(auditLogService.calculatePayloadDigest(eq(tableId), eq(1L), anyString()))
         .thenReturn("digest-001");
@@ -121,7 +156,7 @@ class TestLanceManifestStoreCommitHandler {
   void testHandleCommit_Idempotent() {
     String tableId = "test_catalog.test_schema.test_table";
     String tableLocation = tempDir.toString();
-    byte[] manifestContent = "test manifest content".getBytes();
+    byte[] manifestContent = "test manifest content".getBytes(StandardCharsets.UTF_8);
     String requestId = "request-001";
 
     // Setup mocks for idempotent case
@@ -142,14 +177,24 @@ class TestLanceManifestStoreCommitHandler {
     assertEquals(1L, result.getVersion());
 
     // Verify no new version was created
-    verify(versionService, never()).createTableVersion(anyString(), anyLong(), anyString(), anyLong(), anyString(), anyString(), anyString(), anyString(), anyString());
+    verify(versionService, never())
+        .createTableVersion(
+            anyString(),
+            anyLong(),
+            anyString(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString());
   }
 
   @Test
   void testHandleCommit_SequentialVersions() throws IOException {
     String tableId = "test_catalog.test_schema.test_table";
     String tableLocation = tempDir.toString();
-    byte[] manifestContent = "test manifest content".getBytes();
+    byte[] manifestContent = "test manifest content".getBytes(StandardCharsets.UTF_8);
 
     // First commit (version 1)
     String requestId1 = "request-001";
@@ -158,7 +203,15 @@ class TestLanceManifestStoreCommitHandler {
 
     ManifestStoreTableVersionPO entry1 = createMockEntry(1L, tableId);
     when(versionService.createTableVersion(
-            eq(tableId), eq(1L), anyString(), anyLong(), anyString(), anyString(), isNull(), eq(requestId1), eq("lance-commit-handler")))
+            eq(tableId),
+            eq(1L),
+            anyString(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            isNull(),
+            eq(requestId1),
+            eq("lance-commit-handler")))
         .thenReturn(entry1);
 
     LanceManifestStoreCommitHandler.CommitResult result1 =
@@ -174,7 +227,15 @@ class TestLanceManifestStoreCommitHandler {
 
     ManifestStoreTableVersionPO entry2 = createMockEntry(2L, tableId);
     when(versionService.createTableVersion(
-            eq(tableId), eq(2L), anyString(), anyLong(), anyString(), anyString(), isNull(), eq(requestId2), eq("lance-commit-handler")))
+            eq(tableId),
+            eq(2L),
+            anyString(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            isNull(),
+            eq(requestId2),
+            eq("lance-commit-handler")))
         .thenReturn(entry2);
 
     LanceManifestStoreCommitHandler.CommitResult result2 =
@@ -191,7 +252,7 @@ class TestLanceManifestStoreCommitHandler {
   void testHandleCommit_VersionConflict() {
     String tableId = "test_catalog.test_schema.test_table";
     String tableLocation = tempDir.toString();
-    byte[] manifestContent = "test manifest content".getBytes();
+    byte[] manifestContent = "test manifest content".getBytes(StandardCharsets.UTF_8);
     String requestId = "request-001";
 
     // Setup mocks for conflict
@@ -199,8 +260,16 @@ class TestLanceManifestStoreCommitHandler {
     when(versionService.getLatestVersion(tableId)).thenReturn(null);
 
     when(versionService.createTableVersion(
-            eq(tableId), eq(1L), anyString(), anyLong(), anyString(), anyString(), isNull(), eq(requestId), eq("lance-commit-handler")))
-        .thenThrow(new ManifestStoreVersionConflictException(tableId, 1L, "Version conflict"));
+            eq(tableId),
+            eq(1L),
+            anyString(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            isNull(),
+            eq(requestId),
+            eq("lance-commit-handler")))
+        .thenThrow(new ManifestStoreVersionConflictException("Version conflict", tableId, 1L, 0L));
 
     // Execute and expect exception
     assertThrows(
@@ -226,7 +295,7 @@ class TestLanceManifestStoreCommitHandler {
   void testHandleCommit_WithGeneratedRequestId() throws IOException {
     String tableId = "test_catalog.test_schema.test_table";
     String tableLocation = tempDir.toString();
-    byte[] manifestContent = "test manifest content".getBytes();
+    byte[] manifestContent = "test manifest content".getBytes(StandardCharsets.UTF_8);
 
     // Setup mocks
     when(auditLogService.isRequestProcessed(anyString())).thenReturn(false);
@@ -234,7 +303,15 @@ class TestLanceManifestStoreCommitHandler {
 
     ManifestStoreTableVersionPO entry = createMockEntry(1L, tableId);
     when(versionService.createTableVersion(
-            eq(tableId), eq(1L), anyString(), anyLong(), anyString(), anyString(), isNull(), anyString(), eq("lance-commit-handler")))
+            eq(tableId),
+            eq(1L),
+            anyString(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            isNull(),
+            anyString(),
+            eq("lance-commit-handler")))
         .thenReturn(entry);
 
     // Execute without requestId
@@ -251,7 +328,7 @@ class TestLanceManifestStoreCommitHandler {
   void testHandleCommit_InvalidArguments() {
     String tableId = "test_catalog.test_schema.test_table";
     String tableLocation = "/valid/path";
-    byte[] manifestContent = "content".getBytes();
+    byte[] manifestContent = "content".getBytes(StandardCharsets.UTF_8);
 
     // Null tableId
     assertThrows(
@@ -292,7 +369,7 @@ class TestLanceManifestStoreCommitHandler {
     Path versionsDir = tempDir.resolve("_versions");
     Files.createDirectories(versionsDir);
     Path manifestPath = versionsDir.resolve("existing.manifest");
-    byte[] manifestContent = "existing manifest content".getBytes();
+    byte[] manifestContent = "existing manifest content".getBytes(StandardCharsets.UTF_8);
     Files.write(manifestPath, manifestContent);
 
     // Setup mocks
@@ -301,7 +378,15 @@ class TestLanceManifestStoreCommitHandler {
 
     ManifestStoreTableVersionPO entry = createMockEntry(1L, tableId);
     when(versionService.createTableVersion(
-            eq(tableId), eq(1L), anyString(), anyLong(), anyString(), anyString(), isNull(), anyString(), eq("lance-commit-handler")))
+            eq(tableId),
+            eq(1L),
+            anyString(),
+            anyLong(),
+            anyString(),
+            anyString(),
+            isNull(),
+            anyString(),
+            eq("lance-commit-handler")))
         .thenReturn(entry);
 
     // Execute
@@ -325,8 +410,6 @@ class TestLanceManifestStoreCommitHandler {
 
   @Test
   void testHandleCommitFromExistingManifest_InvalidArguments() {
-    String validPath = tempDir.toString();
-
     // Null manifestPath
     assertThrows(
         IllegalArgumentException.class,
@@ -357,7 +440,8 @@ class TestLanceManifestStoreCommitHandler {
     ManifestStoreTableVersionPO entry = createMockEntry(1L, "test_table");
 
     LanceManifestStoreCommitHandler.CommitResult result =
-        LanceManifestStoreCommitHandler.CommitResult.success(entry, "/path/to/manifest");
+        LanceManifestStoreCommitHandler.CommitResult.success(
+            "request-001", entry, "/path/to/manifest");
 
     assertNotNull(result);
     assertFalse(result.isIdempotent());
@@ -385,7 +469,8 @@ class TestLanceManifestStoreCommitHandler {
     ManifestStoreTableVersionPO entry = createMockEntry(1L, "test_table");
 
     LanceManifestStoreCommitHandler.CommitResult result =
-        LanceManifestStoreCommitHandler.CommitResult.success(entry, "/path/to/manifest");
+        LanceManifestStoreCommitHandler.CommitResult.success(
+            "request-001", entry, "/path/to/manifest");
 
     String str = result.toString();
     assertTrue(str.contains("request-001"));
@@ -400,16 +485,18 @@ class TestLanceManifestStoreCommitHandler {
   }
 
   private ManifestStoreTableVersionPO createMockEntry(Long version, String tableId) {
-    ManifestStoreTableVersionPO entry = new ManifestStoreTableVersionPO();
-    entry.setId(1L);
-    entry.setTableId(tableId);
-    entry.setVersion(version);
-    entry.setManifestPath("/path/to/manifest/" + version + ".manifest");
-    entry.setManifestSize(1024L);
-    entry.setETag("etag-001");
-    entry.setRequestId("request-001");
-    entry.setCreatedAt(System.currentTimeMillis());
-    entry.setCreatedBy("lance-commit-handler");
-    return entry;
+    return ManifestStoreTableVersionPO.builder()
+        .withId(1L)
+        .withTableId(tableId)
+        .withVersion(version)
+        .withManifestPath("/path/to/manifest/" + version + ".manifest")
+        .withManifestSize(1024L)
+        .withETag("etag-001")
+        .withRequestId("request-001")
+        .withCreatedAt(System.currentTimeMillis())
+        .withCreatedBy("lance-commit-handler")
+        .withStatus(ManifestStoreTableVersionPO.Status.ACTIVE.getValue())
+        .withDeletedAt(0L)
+        .build();
   }
 }

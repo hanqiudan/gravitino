@@ -20,7 +20,6 @@ package org.apache.gravitino.lance.common.handler;
 
 import com.google.common.base.Preconditions;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -29,21 +28,17 @@ import org.apache.gravitino.lance.common.exception.ManifestStoreVersionConflictE
 import org.apache.gravitino.lance.common.po.ManifestStoreTableVersionPO;
 import org.apache.gravitino.lance.common.service.ManifestStoreAuditLogService;
 import org.apache.gravitino.lance.common.service.ManifestStoreTableVersionService;
-import org.apache.gravitino.lance.common.staging.ManifestStagingAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Handler for Lance commit operations that integrates with ManifestStore.
  *
- * This handler coordinates the Lance commit flow with ManifestStore version registration:
- * 1. After Lance writes data files, create manifest
- * 2. Stage manifest file in temporary location
- * 3. Register version in ManifestStore
- * 4. Commit manifest to final location
- * 5. Log audit trail
+ * <p>This handler coordinates the Lance commit flow with ManifestStore version registration: 1.
+ * After Lance writes data files, create manifest 2. Stage manifest file in temporary location 3.
+ * Register version in ManifestStore 4. Commit manifest to final location 5. Log audit trail
  *
- * If any step fails after staging, abort and cleanup.
+ * <p>If any step fails after staging, abort and cleanup.
  */
 public class LanceManifestStoreCommitHandler {
 
@@ -75,13 +70,11 @@ public class LanceManifestStoreCommitHandler {
    * @return The commit result with version details
    */
   public CommitResult handleCommit(
-      String tableId,
-      String tableLocation,
-      byte[] manifestContent,
-      String requestId) {
+      String tableId, String tableLocation, byte[] manifestContent, String requestId) {
 
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
-    Preconditions.checkArgument(StringUtils.isNotBlank(tableLocation), "Table location is required");
+    Preconditions.checkArgument(
+        StringUtils.isNotBlank(tableLocation), "Table location is required");
     Preconditions.checkArgument(
         manifestContent != null && manifestContent.length > 0, "Manifest content is required");
 
@@ -172,9 +165,7 @@ public class LanceManifestStoreCommitHandler {
    * @return The commit result
    */
   public CommitResult handleCommitFromExistingManifest(
-      String tableId,
-      String manifestPath,
-      String requestId) throws IOException {
+      String tableId, String manifestPath, String requestId) throws IOException {
 
     Preconditions.checkArgument(StringUtils.isNotBlank(manifestPath), "Manifest path is required");
     Preconditions.checkArgument(Files.exists(Path.of(manifestPath)), "Manifest file must exist");
@@ -247,9 +238,7 @@ public class LanceManifestStoreCommitHandler {
     }
   }
 
-  /**
-   * Log audit failure.
-   */
+  /** Log audit failure. */
   private void logAuditFailure(String requestId, String tableId, String errorCode, String details) {
     try {
       auditLogService.logAudit(
@@ -268,9 +257,7 @@ public class LanceManifestStoreCommitHandler {
     }
   }
 
-  /**
-   * Result of a Lance commit operation.
-   */
+  /** Result of a Lance commit operation. */
   public static class CommitResult {
     private final String requestId;
     private final boolean idempotent;

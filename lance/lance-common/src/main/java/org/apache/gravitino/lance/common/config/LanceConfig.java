@@ -41,7 +41,8 @@ public class LanceConfig extends Config implements OverwriteDefaultConfig {
   public static final String MANIFEST_STORE_JDBC_PASSWORD_KEY = "manifest-store.jdbcPassword";
   public static final String MANIFEST_STORE_JDBC_MAX_CONNECTIONS_KEY =
       "manifest-store.maxConnections";
-  public static final String MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS_KEY = "manifest-store.maxWaitMillis";
+  public static final String MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS_KEY =
+      "manifest-store.maxWaitMillis";
 
   // Default ManifestStore JDBC values
   public static final String DEFAULT_MANIFEST_STORE_JDBC_URL =

@@ -35,15 +35,14 @@ import org.slf4j.LoggerFactory;
 /**
  * Handler for recovery and cleanup of manifest-related resources.
  *
- * This handler manages:
- * 1. Orphan manifest cleanup - manifests in _versions directory not registered in ManifestStore
- * 2. Failed registration recovery - cleanup staged manifests when registration failed
- * 3. Consistency verification - check manifest files match ManifestStore records
+ * <p>This handler manages: 1. Orphan manifest cleanup - manifests in _versions directory not
+ * registered in ManifestStore 2. Failed registration recovery - cleanup staged manifests when
+ * registration failed 3. Consistency verification - check manifest files match ManifestStore
+ * records
  *
- * Recovery scenarios:
- * - Manifest file exists but version not registered: orphan cleanup
- * - Version registered but manifest file missing: mark as invalid or attempt recovery
- * - Staged manifest left from failed commit: cleanup staging directory
+ * <p>Recovery scenarios: - Manifest file exists but version not registered: orphan cleanup -
+ * Version registered but manifest file missing: mark as invalid or attempt recovery - Staged
+ * manifest left from failed commit: cleanup staging directory
  */
 public class ManifestRecoveryHandler {
 
@@ -75,7 +74,8 @@ public class ManifestRecoveryHandler {
    */
   public CleanupResult cleanupOrphanManifests(String tableId, String tableLocation) {
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
-    Preconditions.checkArgument(StringUtils.isNotBlank(tableLocation), "Table location is required");
+    Preconditions.checkArgument(
+        StringUtils.isNotBlank(tableLocation), "Table location is required");
 
     Path versionsDir = Path.of(tableLocation, MANIFESTS_DIR);
     if (!Files.exists(versionsDir)) {
@@ -88,9 +88,7 @@ public class ManifestRecoveryHandler {
 
     try (Stream<Path> files = Files.list(versionsDir)) {
       List<Path> manifestFiles =
-          files
-              .filter(p -> p.toString().endsWith(MANIFEST_EXTENSION))
-              .collect(Collectors.toList());
+          files.filter(p -> p.toString().endsWith(MANIFEST_EXTENSION)).collect(Collectors.toList());
 
       for (Path manifestFile : manifestFiles) {
         String fileName = manifestFile.getFileName().toString();
@@ -103,7 +101,8 @@ public class ManifestRecoveryHandler {
 
         // Check if this version is registered in ManifestStore
         if (!versionService.versionExists(tableId, version)) {
-          LOG.info("Found orphan manifest for table {} version {}: {}", tableId, version, manifestFile);
+          LOG.info(
+              "Found orphan manifest for table {} version {}: {}", tableId, version, manifestFile);
 
           // Delete orphan manifest
           Files.deleteIfExists(manifestFile);
@@ -143,7 +142,8 @@ public class ManifestRecoveryHandler {
    */
   public CleanupResult cleanupStagingDirectory(String tableId, String tableLocation) {
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
-    Preconditions.checkArgument(StringUtils.isNotBlank(tableLocation), "Table location is required");
+    Preconditions.checkArgument(
+        StringUtils.isNotBlank(tableLocation), "Table location is required");
 
     Path stagingDir = Path.of(tableLocation, STAGING_DIR);
     if (!Files.exists(stagingDir)) {
@@ -157,7 +157,8 @@ public class ManifestRecoveryHandler {
     try (Stream<Path> files = Files.list(stagingDir)) {
       List<Path> stagedFiles =
           files
-              .filter(p -> p.toString().endsWith(MANIFEST_EXTENSION) || p.toString().endsWith(".tmp"))
+              .filter(
+                  p -> p.toString().endsWith(MANIFEST_EXTENSION) || p.toString().endsWith(".tmp"))
               .collect(Collectors.toList());
 
       for (Path stagedFile : stagedFiles) {
@@ -185,19 +186,18 @@ public class ManifestRecoveryHandler {
    */
   public VerificationResult verifyConsistency(String tableId, String tableLocation) {
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
-    Preconditions.checkArgument(StringUtils.isNotBlank(tableLocation), "Table location is required");
+    Preconditions.checkArgument(
+        StringUtils.isNotBlank(tableLocation), "Table location is required");
 
     Path versionsDir = Path.of(tableLocation, MANIFESTS_DIR);
-    if (!Files.exists(versionsDir)) {
-      LOG.debug("No _versions directory exists for table {}", tableId);
-      return VerificationResult.noManifests(tableId);
-    }
+    boolean versionsDirExists = Files.exists(versionsDir);
 
     java.util.List<ConsistencyIssue> issues = new java.util.ArrayList<>();
     int verifiedCount = 0;
 
     // Get all registered versions from ManifestStore
-    List<ManifestStoreTableVersionPO> registeredVersions = versionService.listVersions(tableId);
+    List<ManifestStoreTableVersionPO> registeredVersions =
+        versionService.listVersions(tableId, null, 1000);
 
     // Check for registered versions without manifest files
     for (ManifestStoreTableVersionPO entry : registeredVersions) {
@@ -224,32 +224,41 @@ public class ManifestRecoveryHandler {
       }
     }
 
-    // Check for manifest files not registered
-    try (Stream<Path> files = Files.list(versionsDir)) {
-      List<Path> manifestFiles =
-          files
-              .filter(p -> p.toString().endsWith(MANIFEST_EXTENSION))
-              .collect(Collectors.toList());
+    // Check for manifest files not registered (only if versions directory exists)
+    if (versionsDirExists) {
+      try (Stream<Path> files = Files.list(versionsDir)) {
+        List<Path> manifestFiles =
+            files
+                .filter(p -> p.toString().endsWith(MANIFEST_EXTENSION))
+                .collect(Collectors.toList());
 
-      for (Path manifestFile : manifestFiles) {
-        Long version = extractVersionFromFileName(manifestFile.getFileName().toString());
-        if (version != null && !versionService.versionExists(tableId, version)) {
-          issues.add(ConsistencyIssue.unregisteredManifest(tableId, version, manifestFile.toString()));
+        for (Path manifestFile : manifestFiles) {
+          Long version = extractVersionFromFileName(manifestFile.getFileName().toString());
+          if (version != null && !versionService.versionExists(tableId, version)) {
+            issues.add(
+                ConsistencyIssue.unregisteredManifest(tableId, version, manifestFile.toString()));
+          }
         }
-      }
 
-    } catch (IOException e) {
-      LOG.error("Failed to scan versions directory: {}", e.getMessage());
-      return VerificationResult.failed(tableId, e.getMessage());
+      } catch (IOException e) {
+        LOG.error("Failed to scan versions directory: {}", e.getMessage());
+        return VerificationResult.failed(tableId, e.getMessage());
+      }
+    } else if (registeredVersions.isEmpty()) {
+      LOG.debug("No _versions directory and no registered versions for table {}", tableId);
+      return VerificationResult.noManifests(tableId);
     }
 
     if (issues.isEmpty()) {
-      LOG.info("Consistency verification passed for table {}: {} versions verified", tableId, verifiedCount);
+      LOG.info(
+          "Consistency verification passed for table {}: {} versions verified",
+          tableId,
+          verifiedCount);
       return VerificationResult.consistent(tableId, verifiedCount);
     }
 
     LOG.warn("Consistency issues found for table {}: {} issues", tableId, issues.size());
-    return VerificationResult.inconsistent(tableId, issues);
+    return VerificationResult.inconsistent(tableId, verifiedCount, issues);
   }
 
   /**
@@ -260,9 +269,11 @@ public class ManifestRecoveryHandler {
    * @param requestId The failed request ID
    * @return Recovery result
    */
-  public RecoveryResult recoverFailedCommit(String tableId, String tableLocation, String requestId) {
+  public RecoveryResult recoverFailedCommit(
+      String tableId, String tableLocation, String requestId) {
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
-    Preconditions.checkArgument(StringUtils.isNotBlank(tableLocation), "Table location is required");
+    Preconditions.checkArgument(
+        StringUtils.isNotBlank(tableLocation), "Table location is required");
 
     LOG.info("Recovering failed commit for table {}, request {}", tableId, requestId);
 
@@ -283,15 +294,17 @@ public class ManifestRecoveryHandler {
         ManifestStoreAuditLogService.ResultType.SUCCESS,
         "COMMIT_FAILURE",
         "N/A",
-        "Recovery completed: staging cleaned=" + stagingCleanup.getCleanedCount()
-            + ", orphans cleaned=" + orphanCleanup.getCleanedCount());
+        "Recovery completed: staging cleaned="
+            + stagingCleanup.getCleanedCount()
+            + ", orphans cleaned="
+            + orphanCleanup.getCleanedCount());
 
     return RecoveryResult.success(tableId, requestId, stagingCleanup, orphanCleanup);
   }
 
   /**
-   * Extract version number from manifest file name.
-   * Expected format: {version}.manifest (e.g., "1.manifest", "2.manifest")
+   * Extract version number from manifest file name. Expected format: {version}.manifest (e.g.,
+   * "1.manifest", "2.manifest")
    *
    * @param fileName The manifest file name
    * @return The version number, or null if cannot parse
@@ -310,9 +323,7 @@ public class ManifestRecoveryHandler {
     }
   }
 
-  /**
-   * Result of cleanup operations.
-   */
+  /** Result of cleanup operations. */
   public static class CleanupResult {
     private final String tableId;
     private final boolean success;
@@ -372,9 +383,7 @@ public class ManifestRecoveryHandler {
     }
   }
 
-  /**
-   * Result of consistency verification.
-   */
+  /** Result of consistency verification. */
   public static class VerificationResult {
     private final String tableId;
     private final boolean consistent;
@@ -403,8 +412,9 @@ public class ManifestRecoveryHandler {
       return new VerificationResult(tableId, true, count, java.util.Collections.emptyList(), null);
     }
 
-    public static VerificationResult inconsistent(String tableId, List<ConsistencyIssue> issues) {
-      return new VerificationResult(tableId, false, 0, issues, null);
+    public static VerificationResult inconsistent(
+        String tableId, int verifiedCount, List<ConsistencyIssue> issues) {
+      return new VerificationResult(tableId, false, verifiedCount, issues, null);
     }
 
     public static VerificationResult failed(String tableId, String error) {
@@ -439,9 +449,7 @@ public class ManifestRecoveryHandler {
     }
   }
 
-  /**
-   * Consistency issue found during verification.
-   */
+  /** Consistency issue found during verification. */
   public static class ConsistencyIssue {
     private final String tableId;
     private final Long version;
@@ -455,17 +463,22 @@ public class ManifestRecoveryHandler {
       this.details = details;
     }
 
-    public static ConsistencyIssue missingManifestFile(String tableId, Long version, String manifestPath) {
+    public static ConsistencyIssue missingManifestFile(
+        String tableId, Long version, String manifestPath) {
       return new ConsistencyIssue(tableId, version, IssueType.MISSING_MANIFEST_FILE, manifestPath);
     }
 
-    public static ConsistencyIssue unregisteredManifest(String tableId, Long version, String manifestPath) {
+    public static ConsistencyIssue unregisteredManifest(
+        String tableId, Long version, String manifestPath) {
       return new ConsistencyIssue(tableId, version, IssueType.UNREGISTERED_MANIFEST, manifestPath);
     }
 
-    public static ConsistencyIssue sizeMismatch(String tableId, Long version, Long expected, Long actual) {
+    public static ConsistencyIssue sizeMismatch(
+        String tableId, Long version, Long expected, Long actual) {
       return new ConsistencyIssue(
-          tableId, version, IssueType.SIZE_MISMATCH,
+          tableId,
+          version,
+          IssueType.SIZE_MISMATCH,
           "Expected: " + expected + ", Actual: " + actual);
     }
 
@@ -497,9 +510,7 @@ public class ManifestRecoveryHandler {
     }
   }
 
-  /**
-   * Types of consistency issues.
-   */
+  /** Types of consistency issues. */
   public enum IssueType {
     MISSING_MANIFEST_FILE,
     UNREGISTERED_MANIFEST,
@@ -507,9 +518,7 @@ public class ManifestRecoveryHandler {
     VERIFY_ERROR
   }
 
-  /**
-   * Result of recovery operation.
-   */
+  /** Result of recovery operation. */
   public static class RecoveryResult {
     private final String tableId;
     private final String requestId;

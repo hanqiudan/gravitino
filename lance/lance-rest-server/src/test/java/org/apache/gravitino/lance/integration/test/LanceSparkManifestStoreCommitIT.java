@@ -33,20 +33,25 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.gravitino.Catalog;
 import org.apache.gravitino.NameIdentifier;
-import org.apache.gravitino.Schema;
 import org.apache.gravitino.client.GravitinoMetalake;
+import org.apache.gravitino.integration.test.container.PostgreSQLContainer;
 import org.apache.gravitino.integration.test.util.BaseIT;
 import org.apache.gravitino.integration.test.util.GravitinoITUtils;
 import org.apache.gravitino.integration.test.util.TestDatabaseName;
-import org.apache.gravitino.integration.test.container.ContainerSuite;
-import org.apache.gravitino.integration.test.container.PostgreSQLContainer;
 import org.apache.gravitino.lance.common.config.LanceConfig;
-import org.apache.gravitino.lance.common.utils.LanceConstants;
 import org.apache.gravitino.rel.Table;
 import org.apache.spark.SparkConf;
 import org.apache.spark.sql.Row;
@@ -62,16 +67,14 @@ import org.slf4j.LoggerFactory;
 /**
  * Integration test for Spark + Lance + ManifestStore commit flow.
  *
- * This test validates the end-to-end path:
- * Spark INSERT -> Lance REST Server -> ManifestStore version registration -> Data verification
+ * <p>This test validates the end-to-end path: Spark INSERT -> Lance REST Server -> ManifestStore
+ * version registration -> Data verification
  *
- * Pre-requisites:
- * 1. Lance REST Server running as auxiliary service (BaseIT handles this)
- * 2. PostgreSQL database initialized for ManifestStore tables
- * 3. lance-spark-bundle jar available
+ * <p>Pre-requisites: 1. Lance REST Server running as auxiliary service (BaseIT handles this) 2.
+ * PostgreSQL database initialized for ManifestStore tables 3. lance-spark-bundle jar available
  *
- * TODO: This is a framework test class. The actual commit flow integration
- * requires T11 (Multi-table commit adapter) to be completed.
+ * <p>TODO: This is a framework test class. The actual commit flow integration requires T11
+ * (Multi-table commit adapter) to be completed.
  */
 public class LanceSparkManifestStoreCommitIT extends BaseIT {
 
@@ -91,7 +94,8 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
   private static final String LANCE_NATIVE_LOADER_CLASS_PREFIX = "io.questdb.jar.jni.";
   private static final String LANCE_NATIVE_RESOURCE_PREFIX = "nativelib/";
 
-  private static final TestDatabaseName MANIFEST_STORE_DB = TestDatabaseName.PG_LANCE_MANIFEST_STORE_IT;
+  private static final TestDatabaseName MANIFEST_STORE_DB =
+      TestDatabaseName.PG_LANCE_MANIFEST_STORE_IT;
 
   private final Set<String> createdSchemas = new LinkedHashSet<>();
 
@@ -112,7 +116,7 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     pgContainer = containerSuite.getPostgreSQLContainer();
 
     // Create schema and initialize tables
-    pgSchemaName = RandomStringUtils.random(10, true, false);
+    pgSchemaName = RandomStringUtils.secure().nextAlphabetic(10);
     initManifestStorePostgreSQL();
 
     // Configure ManifestStore JDBC URL in custom configs before starting Gravitino
@@ -192,13 +196,12 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
   /**
    * Test Spark data operations with ManifestStore infrastructure.
    *
-   * This test validates the complete E2E infrastructure:
-   * 1. Spark writes data to Lance table
-   * 2. ManifestStore REST API is accessible
-   * 3. PostgreSQL database stores version records
+   * <p>This test validates the complete E2E infrastructure: 1. Spark writes data to Lance table 2.
+   * ManifestStore REST API is accessible 3. PostgreSQL database stores version records
    *
-   * NOTE: Full ManifestStore commit integration (where Lance writes trigger version registration)
-   * requires Lance SDK commit handler modification. This test validates the infrastructure is ready.
+   * <p>NOTE: Full ManifestStore commit integration (where Lance writes trigger version
+   * registration) requires Lance SDK commit handler modification. This test validates the
+   * infrastructure is ready.
    */
   @Test
   public void testSparkDataWriteWithManifestStoreInfrastructure() throws Exception {
@@ -209,7 +212,9 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     createLanceTable(schemaName, tableName);
 
     // Write data via Spark
-    sql("INSERT INTO %s.%s VALUES (1, CAST(10.5 AS FLOAT)), (2, CAST(20.5 AS FLOAT))", schemaName, tableName);
+    sql(
+        "INSERT INTO %s.%s VALUES (1, CAST(10.5 AS FLOAT)), (2, CAST(20.5 AS FLOAT))",
+        schemaName, tableName);
 
     // Verify data is readable
     List<Row> rows = sql("SELECT id, score FROM %s.%s ORDER BY id", schemaName, tableName);
@@ -226,7 +231,8 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     String manifestStoreBaseUrl = getManifestStoreRestUrl();
     int pingStatus = sendGetRequestStatus(manifestStoreBaseUrl + "/_dummy_table_/latest");
     // 404 is acceptable - means API is working, just table doesn't exist
-    Assertions.assertTrue(pingStatus == 404 || pingStatus == 200,
+    Assertions.assertTrue(
+        pingStatus == 404 || pingStatus == 200,
         "ManifestStore API should be accessible (status: " + pingStatus + ")");
 
     // Write more data
@@ -237,7 +243,10 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     Assertions.assertEquals(3, rows.get(0).getLong(0), "Should have 3 rows after second insert");
 
     // Test filter query
-    rows = sql("SELECT id FROM %s.%s WHERE score > CAST(15.0 AS FLOAT) ORDER BY id", schemaName, tableName);
+    rows =
+        sql(
+            "SELECT id FROM %s.%s WHERE score > CAST(15.0 AS FLOAT) ORDER BY id",
+            schemaName, tableName);
     Assertions.assertEquals(2, rows.size(), "Should have 2 rows with score > 15");
     Assertions.assertEquals(2, rows.get(0).getInt(0));
     Assertions.assertEquals(3, rows.get(1).getInt(0));
@@ -251,7 +260,7 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
   /**
    * Test concurrent INSERT operations within single session.
    *
-   * Validates Lance table can handle multiple INSERT operations.
+   * <p>Validates Lance table can handle multiple INSERT operations.
    */
   @Test
   public void testMultipleInsertsSequential() throws InterruptedException {
@@ -281,9 +290,7 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     // - Verify version numbers are sequential (1, 2, 3, 4, 5)
   }
 
-  /**
-   * Test multiple tables data operations.
-   */
+  /** Test multiple tables data operations. */
   @Test
   public void testMultipleTablesDataOperations() {
     String schemaName = createSchema("multi_tables");
@@ -323,13 +330,12 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
   /**
    * Complete E2E test: Spark write -> ManifestStore version registration -> Verification.
    *
-   * This test simulates the full commit flow that Lance SDK would perform:
-   * 1. Write data via Spark (creates Lance table files)
-   * 2. Register version in ManifestStore (what Lance commit handler should do)
-   * 3. Verify version is registered correctly
-   * 4. Verify manifest path is accessible
+   * <p>This test simulates the full commit flow that Lance SDK would perform: 1. Write data via
+   * Spark (creates Lance table files) 2. Register version in ManifestStore (what Lance commit
+   * handler should do) 3. Verify version is registered correctly 4. Verify manifest path is
+   * accessible
    *
-   * This demonstrates the infrastructure is ready for Lance SDK integration.
+   * <p>This demonstrates the infrastructure is ready for Lance SDK integration.
    */
   @Test
   public void testCompleteE2EFlow_SparkWrite_ManifestStoreRegistration() throws Exception {
@@ -345,11 +351,14 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     Assertions.assertNotNull(tableLocation, "Table location should be set");
 
     // Step 2: Write data via Spark
-    sql("INSERT INTO %s.%s VALUES (1, CAST(1.5 AS FLOAT)), (2, CAST(2.5 AS FLOAT))", schemaName, tableName);
+    sql(
+        "INSERT INTO %s.%s VALUES (1, CAST(1.5 AS FLOAT)), (2, CAST(2.5 AS FLOAT))",
+        schemaName, tableName);
 
     // Verify Lance data files exist
     Path lanceDataPath = Path.of(tableLocation);
-    Assertions.assertTrue(Files.exists(lanceDataPath), "Lance data path should exist: " + lanceDataPath);
+    Assertions.assertTrue(
+        Files.exists(lanceDataPath), "Lance data path should exist: " + lanceDataPath);
 
     // Step 3: Simulate Lance commit handler - Register version in ManifestStore
     String tableId = String.format("%s.%s.%s", CATALOG_NAME, schemaName, tableName);
@@ -364,9 +373,10 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
 
     // Register version via ManifestStore REST API
     String createUrl = getManifestStoreRestUrl() + "/create";
-    String createBody = String.format(
-        "{\"tableId\":\"%s\",\"version\":1,\"manifestPath\":\"%s\",\"manifestSize\":%d,\"eTag\":\"etag_v1\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\",\"metadata\":\"{\\\"lanceVersion\\\":\\\"1\\\",\\\"operation\\\":\\\"INSERT\\\"}\"}",
-        tableId, manifestPath.replace("\\", "/"), manifestSize, requestId);
+    String createBody =
+        String.format(
+            "{\"tableId\":\"%s\",\"version\":1,\"manifestPath\":\"%s\",\"manifestSize\":%d,\"eTag\":\"etag_v1\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\",\"metadata\":\"{\\\"lanceVersion\\\":\\\"1\\\",\\\"operation\\\":\\\"INSERT\\\"}\"}",
+            tableId, manifestPath.replace("\\", "/"), manifestSize, requestId);
 
     int createStatus = sendPostRequest(createUrl, createBody);
     Assertions.assertEquals(200, createStatus, "Version registration should succeed");
@@ -388,9 +398,10 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     long manifestSize2 = manifestContent2.getBytes(StandardCharsets.UTF_8).length;
     String requestId2 = UUID.randomUUID().toString();
 
-    String createBody2 = String.format(
-        "{\"tableId\":\"%s\",\"version\":2,\"manifestPath\":\"%s\",\"manifestSize\":%d,\"eTag\":\"etag_v2\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
-        tableId, manifestPath2.replace("\\", "/"), manifestSize2, requestId2);
+    String createBody2 =
+        String.format(
+            "{\"tableId\":\"%s\",\"version\":2,\"manifestPath\":\"%s\",\"manifestSize\":%d,\"eTag\":\"etag_v2\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
+            tableId, manifestPath2.replace("\\", "/"), manifestSize2, requestId2);
 
     int createStatus2 = sendPostRequest(createUrl, createBody2);
     Assertions.assertEquals(200, createStatus2, "Version 2 registration should succeed");
@@ -403,7 +414,8 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     String listUrl = getManifestStoreRestUrl() + "/" + tableId + "/list";
     String listResponse = sendGetRequest(listUrl);
     Assertions.assertNotNull(listResponse);
-    Assertions.assertTrue(listResponse.contains("version\":1") || listResponse.contains("version\":2"),
+    Assertions.assertTrue(
+        listResponse.contains("version\":1") || listResponse.contains("version\":2"),
         "Version list should contain both versions");
 
     // Step 7: Verify all data is readable
@@ -415,22 +427,28 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
 
     // Step 8: Verify database state directly
     try (Connection connection =
-            DriverManager.getConnection(
-                pgJdbcUrl + "?currentSchema=" + pgSchemaName,
-                pgContainer.getUsername(),
-                pgContainer.getPassword())) {
+        DriverManager.getConnection(
+            pgJdbcUrl + "?currentSchema=" + pgSchemaName,
+            pgContainer.getUsername(),
+            pgContainer.getPassword())) {
 
       Statement stmt = connection.createStatement();
 
       // Check version count in database
-      ResultSet rs = stmt.executeQuery(
-          "SELECT COUNT(*) FROM manifest_store_table_version WHERE table_id = '" + tableId + "'");
+      ResultSet rs =
+          stmt.executeQuery(
+              "SELECT COUNT(*) FROM manifest_store_table_version WHERE table_id = '"
+                  + tableId
+                  + "'");
       rs.next();
       Assertions.assertEquals(2, rs.getInt(1), "Should have 2 versions in database");
 
       // Check versions are correct
-      rs = stmt.executeQuery(
-          "SELECT version, manifest_path FROM manifest_store_table_version WHERE table_id = '" + tableId + "' ORDER BY version");
+      rs =
+          stmt.executeQuery(
+              "SELECT version, manifest_path FROM manifest_store_table_version WHERE table_id = '"
+                  + tableId
+                  + "' ORDER BY version");
       rs.next();
       Assertions.assertEquals(1, rs.getLong("version"));
       Assertions.assertTrue(rs.getString("manifest_path").contains("1.manifest"));
@@ -439,8 +457,9 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
       Assertions.assertTrue(rs.getString("manifest_path").contains("2.manifest"));
 
       // Check audit log entries
-      rs = stmt.executeQuery(
-          "SELECT COUNT(*) FROM manifest_store_audit_log WHERE table_id = '" + tableId + "'");
+      rs =
+          stmt.executeQuery(
+              "SELECT COUNT(*) FROM manifest_store_audit_log WHERE table_id = '" + tableId + "'");
       rs.next();
       Assertions.assertTrue(rs.getInt(1) >= 2, "Should have audit log entries");
 
@@ -448,12 +467,11 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
       stmt.close();
     }
 
-    LOG.info("Complete E2E flow test passed: Spark write -> ManifestStore registration -> Verification");
+    LOG.info(
+        "Complete E2E flow test passed: Spark write -> ManifestStore registration -> Verification");
   }
 
-  /**
-   * Test idempotent version registration across multiple attempts.
-   */
+  /** Test idempotent version registration across multiple attempts. */
   @Test
   public void testIdempotentVersionRegistrationAcrossWrites() throws Exception {
     String schemaName = createSchema("idempotent_test");
@@ -476,9 +494,10 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
 
     String requestId = "fixed_request_id_" + UUID.randomUUID().toString().substring(0, 8);
     String createUrl = getManifestStoreRestUrl() + "/create";
-    String createBody = String.format(
-        "{\"tableId\":\"%s\",\"version\":1,\"manifestPath\":\"%s\",\"manifestSize\":15,\"eTag\":\"etag\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
-        tableId, manifestPath.replace("\\", "/"), requestId);
+    String createBody =
+        String.format(
+            "{\"tableId\":\"%s\",\"version\":1,\"manifestPath\":\"%s\",\"manifestSize\":15,\"eTag\":\"etag\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
+            tableId, manifestPath.replace("\\", "/"), requestId);
 
     // First registration
     int status1 = sendPostRequest(createUrl, createBody);
@@ -490,14 +509,17 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
 
     // Verify only one version exists in database
     try (Connection connection =
-            DriverManager.getConnection(
-                pgJdbcUrl + "?currentSchema=" + pgSchemaName,
-                pgContainer.getUsername(),
-                pgContainer.getPassword())) {
+        DriverManager.getConnection(
+            pgJdbcUrl + "?currentSchema=" + pgSchemaName,
+            pgContainer.getUsername(),
+            pgContainer.getPassword())) {
 
       Statement stmt = connection.createStatement();
-      ResultSet rs = stmt.executeQuery(
-          "SELECT COUNT(*) FROM manifest_store_table_version WHERE table_id = '" + tableId + "' AND version = 1");
+      ResultSet rs =
+          stmt.executeQuery(
+              "SELECT COUNT(*) FROM manifest_store_table_version WHERE table_id = '"
+                  + tableId
+                  + "' AND version = 1");
       rs.next();
       Assertions.assertEquals(1, rs.getInt(1), "Idempotent request should not create duplicate");
       rs.close();
@@ -506,19 +528,19 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
 
     // Third registration with different request_id (should conflict)
     String differentRequestId = UUID.randomUUID().toString();
-    String conflictBody = String.format(
-        "{\"tableId\":\"%s\",\"version\":1,\"manifestPath\":\"%s\",\"manifestSize\":15,\"eTag\":\"etag2\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
-        tableId, manifestPath.replace("\\", "/"), differentRequestId);
+    String conflictBody =
+        String.format(
+            "{\"tableId\":\"%s\",\"version\":1,\"manifestPath\":\"%s\",\"manifestSize\":15,\"eTag\":\"etag2\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
+            tableId, manifestPath.replace("\\", "/"), differentRequestId);
 
     int conflictStatus = sendPostRequest(createUrl, conflictBody);
-    Assertions.assertEquals(409, conflictStatus, "Different request_id with same version should conflict");
+    Assertions.assertEquals(
+        409, conflictStatus, "Different request_id with same version should conflict");
   }
 
   // ================== HTTP Helper Methods ==================
 
-  /**
-   * Test SELECT from empty table.
-   */
+  /** Test SELECT from empty table. */
   @Test
   public void testSelectFromEmptyTable() {
     String schemaName = createSchema("empty_table");
@@ -530,9 +552,7 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     Assertions.assertTrue(rows.isEmpty(), "Expected no rows for a newly created empty table");
   }
 
-  /**
-   * Test SELECT with filter.
-   */
+  /** Test SELECT with filter. */
   @Test
   public void testSelectWithFilter() {
     String schemaName = createSchema("filter_test");
@@ -560,10 +580,8 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
   /**
    * Test ManifestStore REST API endpoints are accessible.
    *
-   * This test verifies:
-   * 1. ManifestStore REST endpoints are registered in Lance REST Server
-   * 2. PostgreSQL database is properly initialized
-   * 3. Version registration and lookup work correctly
+   * <p>This test verifies: 1. ManifestStore REST endpoints are registered in Lance REST Server 2.
+   * PostgreSQL database is properly initialized 3. Version registration and lookup work correctly
    */
   @Test
   public void testManifestStoreRestApiEndpoints() throws Exception {
@@ -578,9 +596,10 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
 
     // Create version via REST API
     String createUrl = getManifestStoreRestUrl() + "/create";
-    String createBody = String.format(
-        "{\"tableId\":\"%s\",\"version\":1,\"manifestPath\":\"%s\",\"manifestSize\":20,\"eTag\":\"abc123\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
-        tableId, manifestPath, requestId);
+    String createBody =
+        String.format(
+            "{\"tableId\":\"%s\",\"version\":1,\"manifestPath\":\"%s\",\"manifestSize\":20,\"eTag\":\"abc123\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
+            tableId, manifestPath, requestId);
 
     int createStatus = sendPostRequest(createUrl, createBody);
     Assertions.assertEquals(200, createStatus, "Create version should succeed");
@@ -595,7 +614,8 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     String versionUrl = getManifestStoreRestUrl() + "/" + tableId + "/version/1";
     String versionResponse = sendGetRequest(versionUrl);
     Assertions.assertNotNull(versionResponse, "Version response should not be null");
-    Assertions.assertTrue(versionResponse.contains(manifestPath.replace("\\", "/")),
+    Assertions.assertTrue(
+        versionResponse.contains(manifestPath.replace("\\", "/")),
         "Version response should contain manifest path");
 
     // Test: Version exists check
@@ -606,7 +626,8 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     // Test: Version does not exist check
     String notExistsUrl = getManifestStoreRestUrl() + "/" + tableId + "/version/999/exists";
     String notExistsResponse = sendGetRequest(notExistsUrl);
-    Assertions.assertTrue(notExistsResponse.contains("\"exists\": false"), "Version 999 should not exist");
+    Assertions.assertTrue(
+        notExistsResponse.contains("\"exists\": false"), "Version 999 should not exist");
 
     // Test: Idempotent create (same request_id)
     int idempotentStatus = sendPostRequest(createUrl, createBody);
@@ -614,9 +635,10 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
 
     // Test: Version conflict (different request_id, same version)
     String conflictRequestId = UUID.randomUUID().toString();
-    String conflictBody = String.format(
-        "{\"tableId\":\"%s\",\"version\":1,\"manifestPath\":\"%s\",\"manifestSize\":20,\"eTag\":\"abc123\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
-        tableId, manifestPath + "_conflict", conflictRequestId);
+    String conflictBody =
+        String.format(
+            "{\"tableId\":\"%s\",\"version\":1,\"manifestPath\":\"%s\",\"manifestSize\":20,\"eTag\":\"abc123\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
+            tableId, manifestPath + "_conflict", conflictRequestId);
 
     int conflictStatus = sendPostRequest(createUrl, conflictBody);
     Assertions.assertEquals(409, conflictStatus, "Version conflict should return 409");
@@ -625,9 +647,10 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     String requestId2 = UUID.randomUUID().toString();
     String manifestPath2 = tempDir.resolve("manifests").resolve("2.manifest").toString();
     Files.writeString(Path.of(manifestPath2), "test manifest content v2");
-    String createBody2 = String.format(
-        "{\"tableId\":\"%s\",\"version\":2,\"manifestPath\":\"%s\",\"manifestSize\":22,\"eTag\":\"def456\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
-        tableId, manifestPath2, requestId2);
+    String createBody2 =
+        String.format(
+            "{\"tableId\":\"%s\",\"version\":2,\"manifestPath\":\"%s\",\"manifestSize\":22,\"eTag\":\"def456\",\"namingScheme\":\"{version}.manifest\",\"requestId\":\"%s\"}",
+            tableId, manifestPath2, requestId2);
 
     int create2Status = sendPostRequest(createUrl, createBody2);
     Assertions.assertEquals(200, create2Status, "Create version 2 should succeed");
@@ -637,9 +660,7 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     Assertions.assertTrue(latestResponse2.contains("\"version\":2"), "Latest version should be 2");
   }
 
-  /**
-   * Test ManifestStore REST API with invalid requests.
-   */
+  /** Test ManifestStore REST API with invalid requests. */
   @Test
   public void testManifestStoreRestApiValidation() throws Exception {
     String tableId = "validation_test_" + UUID.randomUUID().toString().substring(0, 8);
@@ -651,14 +672,16 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     Assertions.assertEquals(400, status1, "Missing table_id should return 400");
 
     // Test: Invalid version (negative)
-    String invalidVersionBody = String.format(
-        "{\"tableId\":\"%s\",\"version\":-1,\"manifestPath\":\"/path\",\"requestId\":\"test\"}", tableId);
+    String invalidVersionBody =
+        String.format(
+            "{\"tableId\":\"%s\",\"version\":-1,\"manifestPath\":\"/path\",\"requestId\":\"test\"}",
+            tableId);
     int status2 = sendPostRequest(createUrl, invalidVersionBody);
     Assertions.assertEquals(400, status2, "Invalid version should return 400");
 
     // Test: Missing manifest_path
-    String missingPathBody = String.format(
-        "{\"tableId\":\"%s\",\"version\":1,\"requestId\":\"test\"}", tableId);
+    String missingPathBody =
+        String.format("{\"tableId\":\"%s\",\"version\":1,\"requestId\":\"test\"}", tableId);
     int status3 = sendPostRequest(createUrl, missingPathBody);
     Assertions.assertEquals(400, status3, "Missing manifest_path should return 400");
 
@@ -668,35 +691,42 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
     Assertions.assertEquals(404, status4, "Non-existent table should return 404");
   }
 
-  /**
-   * Test ManifestStore database direct verification.
-   */
+  /** Test ManifestStore database direct verification. */
   @Test
   public void testManifestStoreDatabaseVerification() throws Exception {
     // Verify database tables exist and have correct structure
     try (Connection connection =
-            DriverManager.getConnection(
-                pgJdbcUrl + "?currentSchema=" + pgSchemaName,
-                pgContainer.getUsername(),
-                pgContainer.getPassword())) {
+        DriverManager.getConnection(
+            pgJdbcUrl + "?currentSchema=" + pgSchemaName,
+            pgContainer.getUsername(),
+            pgContainer.getPassword())) {
 
       Statement stmt = connection.createStatement();
 
       // Check table_version table exists
-      ResultSet rs = stmt.executeQuery(
-          "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '" + pgSchemaName + "' AND table_name = 'manifest_store_table_version'");
+      ResultSet rs =
+          stmt.executeQuery(
+              "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '"
+                  + pgSchemaName
+                  + "' AND table_name = 'manifest_store_table_version'");
       rs.next();
       Assertions.assertEquals(1, rs.getInt(1), "manifest_store_table_version table should exist");
 
       // Check audit_log table exists
-      rs = stmt.executeQuery(
-          "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '" + pgSchemaName + "' AND table_name = 'manifest_store_audit_log'");
+      rs =
+          stmt.executeQuery(
+              "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '"
+                  + pgSchemaName
+                  + "' AND table_name = 'manifest_store_audit_log'");
       rs.next();
       Assertions.assertEquals(1, rs.getInt(1), "manifest_store_audit_log table should exist");
 
       // Verify columns in table_version
-      rs = stmt.executeQuery(
-          "SELECT column_name FROM information_schema.columns WHERE table_schema = '" + pgSchemaName + "' AND table_name = 'manifest_store_table_version' ORDER BY ordinal_position");
+      rs =
+          stmt.executeQuery(
+              "SELECT column_name FROM information_schema.columns WHERE table_schema = '"
+                  + pgSchemaName
+                  + "' AND table_name = 'manifest_store_table_version' ORDER BY ordinal_position");
       Set<String> columns = new HashSet<>();
       while (rs.next()) {
         columns.add(rs.getString(1));
@@ -715,7 +745,8 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
   // ================== HTTP Helper Methods ==================
 
   private String getManifestStoreRestUrl() {
-    return String.format("http://localhost:%d/lance/v1/manifeststore/tableversion", getLanceRESTServerPort());
+    return String.format(
+        "http://localhost:%d/lance/v1/manifeststore/tableversion", getLanceRESTServerPort());
   }
 
   private int sendPostRequest(String url, String body) throws Exception {
@@ -752,10 +783,8 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
 
     // Create schema and initialize tables
     try (Connection connection =
-            DriverManager.getConnection(
-                pgJdbcUrl,
-                pgContainer.getUsername(),
-                pgContainer.getPassword())) {
+        DriverManager.getConnection(
+            pgJdbcUrl, pgContainer.getUsername(), pgContainer.getPassword())) {
       connection.setCatalog(MANIFEST_STORE_DB.toString().toLowerCase());
 
       Statement stmt = connection.createStatement();
@@ -810,8 +839,7 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
   }
 
   private GravitinoMetalake createMetalake(String metalakeName) {
-    return client.createMetalake(
-        metalakeName, "metalake for lance manifest store tests", null);
+    return client.createMetalake(metalakeName, "metalake for lance manifest store tests", null);
   }
 
   private Catalog createCatalog(String catalogName) {
@@ -978,8 +1006,8 @@ public class LanceSparkManifestStoreCommitIT extends BaseIT {
   }
 
   /**
-   * Custom ClassLoader for Lance Spark bundle that ensures native resources
-   * are loaded from the bundle jar.
+   * Custom ClassLoader for Lance Spark bundle that ensures native resources are loaded from the
+   * bundle jar.
    */
   private static class LanceSparkBundleClassLoader extends URLClassLoader {
 
