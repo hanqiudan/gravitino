@@ -22,6 +22,69 @@ This document tracks the implementation progress of the Lance ManifestStore PoC 
 
 ## Implementation Timeline
 
+### 2026-05-16 - Session 4 (Register Pattern Implementation)
+
+#### T15: Lance Table Version Registry - Register Pattern Implementation - COMPLETED
+
+Major architectural change from Reserve-Confirm Pattern to Register Pattern based on Lance SDK research:
+- Lance SDK does NOT support external version numbers
+- Manifest files use fixed naming: `_versions/{version}.manifest`
+- Version numbers generated internally by Lance SDK
+
+**Implementation Components:**
+
+1. **LanceTableVersionService** - Core service layer
+   - `createTableVersion()` - Register version after Lance SDK write
+   - `getLatestVersion()` - Get latest registered version
+   - `getVersion()` - Get specific version
+   - `versionExists()` - Check version existence
+   - `listVersions()` - Paginated version history
+   - CAS via database unique constraint `(table_id, version)`
+
+2. **LanceTableVersionMapper** - MyBatis persistence layer
+   - `lance_table_version` table (vs old `manifest_store_table_version`)
+   - SQL provider factory for PostgreSQL/H2 compatibility
+   - Unique constraint for atomic conflict detection
+
+3. **LanceTableVersionOperations** - REST API endpoints
+   - `POST /lance/v1/table/{id}/version/create` - Register version
+   - `GET /lance/v1/table/{id}/version/latest` - Latest version
+   - `GET /lance/v1/table/{id}/version/{version}` - Specific version
+   - `GET /lance/v1/table/{id}/version/{version}/exists` - Check exists
+   - `GET /lance/v1/table/{id}/version/list` - Version history
+
+4. **LanceTableVersionClient** - HTTP client for external callers
+   - Version registration from Lance SDK/lance-spark-bundle
+   - `VersionConflictException` with retryable flag
+   - Connection timeout configuration
+
+5. **LanceVersionRegistrationAdapter** - Integration adapter
+   - Non-blocking design (registration failure doesn't block writes)
+   - Auto-generates idempotencyKey
+   - Manifest path construction
+   - ETag calculation
+
+6. **LanceTableVersionIT** - Integration tests (10 tests)
+   - Full REST API validation
+   - Idempotency handling
+   - Conflict detection (409)
+   - PostgreSQL database verification
+
+**Configuration:**
+- `version-registry.enabled` - Enable/disable registry
+- `version-registry.autoRegister` - Server-side auto-registration
+- ManifestStore JDBC configuration for PostgreSQL
+
+**Documentation:**
+- `LANCE_VERSION_REGISTRY_GUIDE.md` - Comprehensive usage guide
+- `E2E_TEST_PROGRESS.md` - Updated with Register Pattern architecture
+
+**Key Design Principles:**
+1. Version ownership: Lance SDK generates, Gravitino registers
+2. CAS concurrency: Database unique constraint
+3. Idempotency: `idempotencyKey` for safe retries
+4. Non-blocking: Write succeeds regardless of registration outcome
+
 ### 2026-05-15 - Session 3
 
 #### T13: ManifestStore REST API E2E Tests - COMPLETED
