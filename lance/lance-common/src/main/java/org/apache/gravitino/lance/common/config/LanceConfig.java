@@ -53,6 +53,14 @@ public class LanceConfig extends Config implements OverwriteDefaultConfig {
   public static final int DEFAULT_MANIFEST_STORE_JDBC_MAX_CONNECTIONS = 10;
   public static final int DEFAULT_MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS = 1000;
 
+  // Version Registry configuration keys
+  public static final String VERSION_REGISTRY_ENABLED_KEY = "version-registry.enabled";
+  public static final String VERSION_REGISTRY_AUTO_REGISTER_KEY = "version-registry.autoRegister";
+
+  // Default Version Registry values
+  public static final boolean DEFAULT_VERSION_REGISTRY_ENABLED = true;
+  public static final boolean DEFAULT_VERSION_REGISTRY_AUTO_REGISTER = false;
+
   public static final int DEFAULT_LANCE_REST_SERVICE_HTTP_PORT = 9101;
   public static final int DEFAULT_LANCE_REST_SERVICE_HTTPS_PORT = 9533;
   public static final String GRAVITINO_NAMESPACE_BACKEND = "gravitino";
@@ -122,6 +130,21 @@ public class LanceConfig extends Config implements OverwriteDefaultConfig {
           .intConf()
           .createWithDefault(DEFAULT_MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS);
 
+  // Version Registry configuration entries
+  public static final ConfigEntry<Boolean> VERSION_REGISTRY_ENABLED =
+      new ConfigBuilder(VERSION_REGISTRY_ENABLED_KEY)
+          .doc("Enable/disable Lance Table Version Registry")
+          .version(ConfigConstants.VERSION_1_1_0)
+          .booleanConf()
+          .createWithDefault(DEFAULT_VERSION_REGISTRY_ENABLED);
+
+  public static final ConfigEntry<Boolean> VERSION_REGISTRY_AUTO_REGISTER =
+      new ConfigBuilder(VERSION_REGISTRY_AUTO_REGISTER_KEY)
+          .doc("Automatically register versions after Lance SDK writes (server-side)")
+          .version(ConfigConstants.VERSION_1_1_0)
+          .booleanConf()
+          .createWithDefault(DEFAULT_VERSION_REGISTRY_AUTO_REGISTER);
+
   public LanceConfig(Map<String, String> properties) {
     super(false);
     loadFromMap(properties, key -> true);
@@ -166,6 +189,15 @@ public class LanceConfig extends Config implements OverwriteDefaultConfig {
 
   public int getManifestStoreJdbcMaxWaitMillis() {
     return get(MANIFEST_STORE_JDBC_MAX_WAIT_MILLIS);
+  }
+
+  // Version Registry getters
+  public boolean isVersionRegistryEnabled() {
+    return get(VERSION_REGISTRY_ENABLED);
+  }
+
+  public boolean isVersionRegistryAutoRegister() {
+    return get(VERSION_REGISTRY_AUTO_REGISTER);
   }
 
   @Override
