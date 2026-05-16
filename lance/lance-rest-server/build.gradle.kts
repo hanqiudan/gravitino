@@ -75,6 +75,9 @@ dependencies {
   implementation(libs.jackson.jaxrs.json.provider)
   implementation(libs.metrics.jersey2)
 
+  // ManifestStore database dependencies
+  implementation(libs.mybatis)
+
   testImplementation(project(":clients:client-java"))
   testImplementation(project(":server"))
   testImplementation(project(":integration-test-common", "testArtifacts"))
@@ -92,7 +95,14 @@ dependencies {
     exclude("org.apache.zookeeper")
     exclude("io.dropwizard.metrics")
     exclude("org.rocksdb")
+    // Exclude jackson-module-scala to avoid version conflict with project's Jackson 2.18.x
+    // Spark 3.5.3 brings jackson-module-scala_2.12:2.15.2 which requires databind 2.15.x
+    exclude(group = "com.fasterxml.jackson.module", module = "jackson-module-scala")
   }
+
+  // Force compatible jackson-module-scala version for Spark transitive dependencies
+  // Spark core/network/catalyst also bring jackson-module-scala_2.12:2.15.2
+  testImplementation("com.fasterxml.jackson.module:jackson-module-scala_$scalaVersion:2.18.3")
 
   testImplementation(libs.awaitility)
   testImplementation(libs.commons.io)

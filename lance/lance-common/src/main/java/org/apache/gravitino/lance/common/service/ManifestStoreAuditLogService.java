@@ -35,7 +35,8 @@ public interface ManifestStoreAuditLogService {
     LIST_VERSIONS("LIST_VERSIONS"),
     EXISTS_VERSION("EXISTS_VERSION"),
     BATCH_CREATE("BATCH_CREATE"),
-    DELETE_VERSION("DELETE_VERSION");
+    DELETE_VERSION("DELETE_VERSION"),
+    RECOVERY("RECOVERY");
 
     private final String value;
 

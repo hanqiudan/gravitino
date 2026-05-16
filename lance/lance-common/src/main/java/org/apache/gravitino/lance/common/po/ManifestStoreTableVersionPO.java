@@ -26,12 +26,10 @@ import org.apache.commons.lang3.StringUtils;
  * Persistent Object for ManifestStore TableVersion. This represents the binding of table_id ->
  * version -> manifest_path for Lance table version coordination via Gravitino.
  *
- * Version Status Flow:
- * PENDING (预占) → ACTIVE (生效) → DELETED (删除)
+ * <p>Version Status Flow: PENDING (预占) → ACTIVE (生效) → DELETED (删除)
  *
- * Version Mapping:
- * - version: ManifestStore 协调版本号（外部版本）
- * - lanceInternalVersion: Lance SDK 生成的内部版本号
+ * <p>Version Mapping: - version: ManifestStore 协调版本号（外部版本） - lanceInternalVersion: Lance SDK
+ * 生成的内部版本号
  */
 public class ManifestStoreTableVersionPO {
 

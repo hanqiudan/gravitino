@@ -152,7 +152,8 @@ public class ManifestStoreTableVersionSQLProviderFactory {
 
     // MyBatis will handle the foreach iteration, so we use placeholder syntax
     sql.append("<foreach collection='poList' item='po' separator=','>")
-        .append("(#{po.tableId}, #{po.version}, #{po.lanceInternalVersion}, #{po.manifestPath}, #{po.manifestSize}, ")
+        .append(
+            "(#{po.tableId}, #{po.version}, #{po.lanceInternalVersion}, #{po.manifestPath}, #{po.manifestSize}, ")
         .append("#{po.eTag}, #{po.namingScheme}, #{po.metadata}, #{po.status}, ")
         .append("#{po.createdAt}, #{po.createdBy}, #{po.requestId}, #{po.deletedAt})")
         .append("</foreach>");
@@ -175,8 +176,8 @@ public class ManifestStoreTableVersionSQLProviderFactory {
   // ========== Version Reservation Flow SQL Providers ==========
 
   /**
-   * Generate SQL for selecting the latest ACTIVE version by table ID.
-   * This excludes PENDING versions, only returns confirmed ACTIVE versions.
+   * Generate SQL for selecting the latest ACTIVE version by table ID. This excludes PENDING
+   * versions, only returns confirmed ACTIVE versions.
    *
    * @return the SQL statement
    */
@@ -188,8 +189,8 @@ public class ManifestStoreTableVersionSQLProviderFactory {
   }
 
   /**
-   * Generate SQL for updating version status and manifest path.
-   * This is used for PENDING → ACTIVE transition during confirm operation.
+   * Generate SQL for updating version status and manifest path. This is used for PENDING → ACTIVE
+   * transition during confirm operation.
    *
    * @return the SQL statement
    */
@@ -204,7 +205,9 @@ public class ManifestStoreTableVersionSQLProviderFactory {
         + "lance_internal_version = #{lanceInternalVersion}, "
         + "naming_scheme = #{namingScheme}, "
         + "metadata = #{metadata}, "
-        + "created_at = " + System.currentTimeMillis() + " "
+        + "created_at = "
+        + System.currentTimeMillis()
+        + " "
         + "WHERE table_id = #{tableId} AND version = #{version} AND deleted_at = 0";
   }
 }

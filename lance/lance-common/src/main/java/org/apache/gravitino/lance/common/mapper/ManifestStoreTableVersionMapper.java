@@ -157,8 +157,8 @@ public interface ManifestStoreTableVersionMapper {
   // ========== Version Reservation Flow Methods ==========
 
   /**
-   * Get the latest ACTIVE version for a given table.
-   * This excludes PENDING versions, only returns confirmed versions.
+   * Get the latest ACTIVE version for a given table. This excludes PENDING versions, only returns
+   * confirmed versions.
    *
    * @param tableId the table identifier
    * @return the latest ACTIVE version record, or null if not found

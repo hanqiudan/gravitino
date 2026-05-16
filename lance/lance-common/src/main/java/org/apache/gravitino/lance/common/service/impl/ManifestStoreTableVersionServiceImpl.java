@@ -464,7 +464,8 @@ public class ManifestStoreTableVersionServiceImpl implements ManifestStoreTableV
     SqlSession session = sqlSessionFactory.openSession(false);
     try {
       ManifestStoreTableVersionMapper mapper = getMapper(session);
-      ManifestStoreTableVersionPO result = reserveVersionInternal(mapper, tableId, version, requestId, createdBy);
+      ManifestStoreTableVersionPO result =
+          reserveVersionInternal(mapper, tableId, version, requestId, createdBy);
       session.commit();
       return result;
     } catch (ManifestStoreVersionConflictException e) {
@@ -489,7 +490,8 @@ public class ManifestStoreTableVersionServiceImpl implements ManifestStoreTableV
     }
 
     // Check for version conflict (version already exists)
-    ManifestStoreTableVersionPO existingVersion = mapper.selectVersionByTableIdAndVersion(tableId, version);
+    ManifestStoreTableVersionPO existingVersion =
+        mapper.selectVersionByTableIdAndVersion(tableId, version);
     if (existingVersion != null) {
       throw new ManifestStoreVersionConflictException(
           "Version already reserved or active", tableId, version, existingVersion.getVersion());
@@ -522,7 +524,10 @@ public class ManifestStoreTableVersionServiceImpl implements ManifestStoreTableV
 
   private ManifestStoreTableVersionPO reserveVersionInternal(
       ManifestStoreTableVersionMapper mapper,
-      String tableId, Long version, String requestId, String createdBy) {
+      String tableId,
+      Long version,
+      String requestId,
+      String createdBy) {
     // Check for idempotency: if same request_id exists, return existing record
     if (StringUtils.isNotBlank(requestId)) {
       ManifestStoreTableVersionPO existing = mapper.selectByRequestId(requestId);
@@ -532,7 +537,8 @@ public class ManifestStoreTableVersionServiceImpl implements ManifestStoreTableV
     }
 
     // Check for version conflict (version already exists)
-    ManifestStoreTableVersionPO existingVersion = mapper.selectVersionByTableIdAndVersion(tableId, version);
+    ManifestStoreTableVersionPO existingVersion =
+        mapper.selectVersionByTableIdAndVersion(tableId, version);
     if (existingVersion != null) {
       throw new ManifestStoreVersionConflictException(
           "Version already reserved or active", tableId, version, existingVersion.getVersion());
@@ -577,17 +583,35 @@ public class ManifestStoreTableVersionServiceImpl implements ManifestStoreTableV
     Preconditions.checkArgument(version != null && version > 0, "Version must be positive");
     Preconditions.checkArgument(StringUtils.isNotBlank(manifestPath), "Manifest path is required");
     Preconditions.checkArgument(
-        lanceInternalVersion != null && lanceInternalVersion > 0, "Lance internal version must be positive");
+        lanceInternalVersion != null && lanceInternalVersion > 0,
+        "Lance internal version must be positive");
 
     if (useDirectMapper()) {
-      return confirmVersionWithMapper(tableId, version, manifestPath, manifestSize, eTag, lanceInternalVersion, namingScheme, metadata);
+      return confirmVersionWithMapper(
+          tableId,
+          version,
+          manifestPath,
+          manifestSize,
+          eTag,
+          lanceInternalVersion,
+          namingScheme,
+          metadata);
     }
 
     SqlSession session = sqlSessionFactory.openSession(false);
     try {
       ManifestStoreTableVersionMapper mapper = getMapper(session);
-      ManifestStoreTableVersionPO result = confirmVersionInternal(
-          mapper, tableId, version, manifestPath, manifestSize, eTag, lanceInternalVersion, namingScheme, metadata);
+      ManifestStoreTableVersionPO result =
+          confirmVersionInternal(
+              mapper,
+              tableId,
+              version,
+              manifestPath,
+              manifestSize,
+              eTag,
+              lanceInternalVersion,
+              namingScheme,
+              metadata);
       session.commit();
       return result;
     } catch (Exception e) {
@@ -599,8 +623,14 @@ public class ManifestStoreTableVersionServiceImpl implements ManifestStoreTableV
   }
 
   private ManifestStoreTableVersionPO confirmVersionWithMapper(
-      String tableId, Long version, String manifestPath, Long manifestSize,
-      String eTag, Long lanceInternalVersion, String namingScheme, String metadata) {
+      String tableId,
+      Long version,
+      String manifestPath,
+      Long manifestSize,
+      String eTag,
+      Long lanceInternalVersion,
+      String namingScheme,
+      String metadata) {
     // Get the PENDING version
     ManifestStoreTableVersionPO po = mapper.selectVersionByTableIdAndVersion(tableId, version);
     if (po == null) {
@@ -623,17 +653,29 @@ public class ManifestStoreTableVersionServiceImpl implements ManifestStoreTableV
 
     // Update the record
     mapper.updateVersionStatusAndPath(
-        tableId, version,
+        tableId,
+        version,
         ManifestStoreTableVersionPO.Status.ACTIVE.getValue(),
-        manifestPath, manifestSize, eTag, lanceInternalVersion, namingScheme, metadata);
+        manifestPath,
+        manifestSize,
+        eTag,
+        lanceInternalVersion,
+        namingScheme,
+        metadata);
 
     return po;
   }
 
   private ManifestStoreTableVersionPO confirmVersionInternal(
       ManifestStoreTableVersionMapper mapper,
-      String tableId, Long version, String manifestPath, Long manifestSize,
-      String eTag, Long lanceInternalVersion, String namingScheme, String metadata) {
+      String tableId,
+      Long version,
+      String manifestPath,
+      Long manifestSize,
+      String eTag,
+      Long lanceInternalVersion,
+      String namingScheme,
+      String metadata) {
     // Get the PENDING version
     ManifestStoreTableVersionPO po = mapper.selectVersionByTableIdAndVersion(tableId, version);
     if (po == null) {
@@ -656,9 +698,15 @@ public class ManifestStoreTableVersionServiceImpl implements ManifestStoreTableV
 
     // Update the record
     mapper.updateVersionStatusAndPath(
-        tableId, version,
+        tableId,
+        version,
         ManifestStoreTableVersionPO.Status.ACTIVE.getValue(),
-        manifestPath, manifestSize, eTag, lanceInternalVersion, namingScheme, metadata);
+        manifestPath,
+        manifestSize,
+        eTag,
+        lanceInternalVersion,
+        namingScheme,
+        metadata);
 
     return po;
   }

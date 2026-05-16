@@ -116,9 +116,8 @@ public interface ManifestStoreTableVersionService {
   /**
    * Reserve a version (PENDING status).
    *
-   * This is the first step in the version reservation flow:
-   * Writer reserves a version number before Lance SDK write.
-   * Only one writer can successfully reserve a given version number.
+   * <p>This is the first step in the version reservation flow: Writer reserves a version number
+   * before Lance SDK write. Only one writer can successfully reserve a given version number.
    *
    * @param tableId the table identifier
    * @param version the version number to reserve
@@ -133,9 +132,8 @@ public interface ManifestStoreTableVersionService {
   /**
    * Confirm a version (PENDING → ACTIVE status).
    *
-   * This is the final step in the version reservation flow:
-   * Writer confirms the version is ready after Lance SDK write.
-   * The Lance internal version is mapped to the ManifestStore version.
+   * <p>This is the final step in the version reservation flow: Writer confirms the version is ready
+   * after Lance SDK write. The Lance internal version is mapped to the ManifestStore version.
    *
    * @param tableId the table identifier
    * @param version the version number (ManifestStore external version)
@@ -161,8 +159,8 @@ public interface ManifestStoreTableVersionService {
   /**
    * Get the latest ACTIVE version for a table.
    *
-   * This returns only ACTIVE versions, not PENDING versions.
-   * Used for readers to find the current readable version.
+   * <p>This returns only ACTIVE versions, not PENDING versions. Used for readers to find the
+   * current readable version.
    *
    * @param tableId the table identifier
    * @return the latest ACTIVE version record, or null if no active versions exist
@@ -172,8 +170,8 @@ public interface ManifestStoreTableVersionService {
   /**
    * Get the next version number to reserve.
    *
-   * This calculates the next version number based on the latest version
-   * (either PENDING or ACTIVE).
+   * <p>This calculates the next version number based on the latest version (either PENDING or
+   * ACTIVE).
    *
    * @param tableId the table identifier
    * @return the next version number (latest + 1, or 1 if no versions exist)
