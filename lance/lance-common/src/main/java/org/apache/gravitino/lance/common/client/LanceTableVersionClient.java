@@ -76,7 +76,11 @@ public class LanceTableVersionClient {
    * @param readTimeoutMs Read timeout in milliseconds
    */
   public LanceTableVersionClient(String baseUrl, int connectTimeoutMs, int readTimeoutMs) {
-    this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+    if (baseUrl != null && baseUrl.endsWith("/")) {
+      this.baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
+    } else {
+      this.baseUrl = baseUrl;
+    }
     this.connectTimeoutMs = connectTimeoutMs;
     this.readTimeoutMs = readTimeoutMs;
   }
@@ -93,7 +97,8 @@ public class LanceTableVersionClient {
    * @throws VersionConflictException if version already registered (CAS conflict)
    * @throws IOException if network or serialization error occurs
    */
-  public CreateTableVersionResponse createTableVersion(String tableId, CreateTableVersionRequest request)
+  public CreateTableVersionResponse createTableVersion(
+      String tableId, CreateTableVersionRequest request)
       throws VersionConflictException, IOException {
     String url = baseUrl + "/lance/v1/table/" + tableId + "/version/create";
     String requestBody = OBJECT_MAPPER.writeValueAsString(request);
@@ -141,8 +146,7 @@ public class LanceTableVersionClient {
         String responseBody =
             new String(conn.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
         LOG.warn("Invalid request for table {}: {}", tableId, responseBody);
-        throw new IOException(
-            "Invalid request for table " + tableId + ": " + responseBody);
+        throw new IOException("Invalid request for table " + tableId + ": " + responseBody);
 
       } else {
         // Other error
@@ -247,8 +251,8 @@ public class LanceTableVersionClient {
   /**
    * Exception thrown when version registration fails due to CAS conflict.
    *
-   * <p>Writer should handle this by: 1. Lance Runtime判断是否可rebase 2. 如果可rebase，重新写入新版本
-   * 3. 如果不可rebase，报错，transaction失败
+   * <p>Writer should handle this by: 1. Lance Runtime判断是否可rebase 2. 如果可rebase，重新写入新版本 3.
+   * 如果不可rebase，报错，transaction失败
    */
   public static class VersionConflictException extends Exception {
     private final int statusCode;
@@ -274,7 +278,10 @@ public class LanceTableVersionClient {
      * @return true if retryable, false otherwise
      */
     public boolean isRetryable() {
-      return responseBody != null && responseBody.contains("\"retryable\": true");
+      // Handle both "retryable": true and "retryable":true (with or without space)
+      return responseBody != null
+          && (responseBody.contains("\"retryable\": true")
+              || responseBody.contains("\"retryable\":true"));
     }
 
     /**

@@ -159,6 +159,7 @@ public class ManifestStoreSqlSessionFactoryHelper {
 
       configuration.addMapper(ManifestStoreTableVersionMapper.class);
       configuration.addMapper(ManifestStoreAuditLogMapper.class);
+      configuration.addMapper(LanceTableVersionMapper.class);
 
       sqlSessionFactory = new SqlSessionFactoryBuilder().build(configuration);
 
