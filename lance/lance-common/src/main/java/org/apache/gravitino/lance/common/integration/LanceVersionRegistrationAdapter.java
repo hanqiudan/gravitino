@@ -18,7 +18,6 @@
  */
 package org.apache.gravitino.lance.common.integration;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,14 +35,13 @@ import org.slf4j.LoggerFactory;
 /**
  * Adapter for registering Lance table versions with Gravitino after writes.
  *
- * <p>This adapter bridges Lance SDK writes with the Gravitino version registry.
- * After Lance SDK completes a write operation, this adapter registers the version
- * with Gravitino to make it visible to readers.
+ * <p>This adapter bridges Lance SDK writes with the Gravitino version registry. After Lance SDK
+ * completes a write operation, this adapter registers the version with Gravitino to make it visible
+ * to readers.
  *
- * <p>Key design principles:
- * - Non-blocking: Registration failure does not prevent the Lance write from succeeding
- * - Idempotent: Uses idempotencyKey for safe retries
- * - Optional: Can be disabled via configuration
+ * <p>Key design principles: - Non-blocking: Registration failure does not prevent the Lance write
+ * from succeeding - Idempotent: Uses idempotencyKey for safe retries - Optional: Can be disabled
+ * via configuration
  *
  * <p>Usage:
  *
@@ -96,7 +94,8 @@ public class LanceVersionRegistrationAdapter {
     this.client = new LanceTableVersionClient(gravitinoUri);
     this.enabled = enabled && gravitinoUri != null && !gravitinoUri.isEmpty();
     this.createdBy = createdBy;
-    LOG.info("LanceVersionRegistrationAdapter initialized: enabled={}, uri={}", enabled, gravitinoUri);
+    LOG.info(
+        "LanceVersionRegistrationAdapter initialized: enabled={}, uri={}", enabled, gravitinoUri);
   }
 
   /**
@@ -111,8 +110,8 @@ public class LanceVersionRegistrationAdapter {
   /**
    * Register a Lance version after write operation completes.
    *
-   * <p>This method is non-blocking: if registration fails, it logs a warning but does not
-   * throw an exception. This ensures the Lance write operation itself is not affected.
+   * <p>This method is non-blocking: if registration fails, it logs a warning but does not throw an
+   * exception. This ensures the Lance write operation itself is not affected.
    *
    * @param tableId Table identifier (catalog.schema.table format)
    * @param tableLocation Table location path
@@ -141,7 +140,8 @@ public class LanceVersionRegistrationAdapter {
     }
 
     if (tableLocation == null || tableLocation.isEmpty()) {
-      LOG.warn("Table location is null or empty for table {}, skipping version registration", tableId);
+      LOG.warn(
+          "Table location is null or empty for table {}, skipping version registration", tableId);
       return null;
     }
 
@@ -190,11 +190,7 @@ public class LanceVersionRegistrationAdapter {
 
     } catch (LanceTableVersionClient.VersionConflictException e) {
       // Version already registered - this is expected for idempotent retries
-      LOG.warn(
-          "Version {} already registered for table {}: {}",
-          version,
-          tableId,
-          e.getMessage());
+      LOG.warn("Version {} already registered for table {}: {}", version, tableId, e.getMessage());
       return null;
 
     } catch (IOException e) {
@@ -331,7 +327,8 @@ public class LanceVersionRegistrationAdapter {
     metadata.put("engine", "lance-connector");
 
     // Extract table version from properties if available
-    if (tableProperties != null && tableProperties.containsKey(LanceConstants.LANCE_TABLE_VERSION)) {
+    if (tableProperties != null
+        && tableProperties.containsKey(LanceConstants.LANCE_TABLE_VERSION)) {
       metadata.put("lance_version", tableProperties.get(LanceConstants.LANCE_TABLE_VERSION));
     }
 

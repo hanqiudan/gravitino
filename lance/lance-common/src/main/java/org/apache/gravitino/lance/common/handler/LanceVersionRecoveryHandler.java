@@ -35,15 +35,13 @@ import org.slf4j.LoggerFactory;
 /**
  * Handler for recovery and cleanup of Lance table version resources.
  *
- * <p>This handler manages:
- * 1. Orphan manifest cleanup - manifests in _versions directory not registered in version registry
- * 2. Consistency verification - check manifest files match version registry records
- * 3. Unregistered manifest detection - find manifests that need registration
+ * <p>This handler manages: 1. Orphan manifest cleanup - manifests in _versions directory not
+ * registered in version registry 2. Consistency verification - check manifest files match version
+ * registry records 3. Unregistered manifest detection - find manifests that need registration
  *
- * <p>Register Pattern recovery scenarios:
- * - Manifest file exists but version not registered: either register or cleanup
- * - Version registered but manifest file missing: inconsistency issue
- * - Concurrent write conflict: orphaned manifest from failed writer
+ * <p>Register Pattern recovery scenarios: - Manifest file exists but version not registered: either
+ * register or cleanup - Version registered but manifest file missing: inconsistency issue -
+ * Concurrent write conflict: orphaned manifest from failed writer
  *
  * <p>Usage:
  *
@@ -82,10 +80,8 @@ public class LanceVersionRecoveryHandler {
   /**
    * Clean up orphan manifests that exist on disk but not registered.
    *
-   * <p>Orphan manifests occur when:
- * - Writer wrote manifest but failed to register version
- * - Writer abandoned write before registration
- * - Concurrent write conflict left orphan manifest
+   * <p>Orphan manifests occur when: - Writer wrote manifest but failed to register version - Writer
+   * abandoned write before registration - Concurrent write conflict left orphan manifest
    *
    * @param tableId Table identifier
    * @param tableLocation Lance table location on disk
@@ -93,7 +89,8 @@ public class LanceVersionRecoveryHandler {
    */
   public CleanupResult cleanupOrphanManifests(String tableId, String tableLocation) {
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
-    Preconditions.checkArgument(StringUtils.isNotBlank(tableLocation), "Table location is required");
+    Preconditions.checkArgument(
+        StringUtils.isNotBlank(tableLocation), "Table location is required");
 
     Path versionsPath = Path.of(tableLocation, VERSIONS_DIR);
     if (!Files.exists(versionsPath)) {
@@ -122,7 +119,8 @@ public class LanceVersionRecoveryHandler {
 
         if (!registered) {
           // Orphan manifest - not registered
-          LOG.info("Found orphan manifest for table {} version {}: {}", tableId, version, manifestFile);
+          LOG.info(
+              "Found orphan manifest for table {} version {}: {}", tableId, version, manifestFile);
 
           try {
             Files.delete(manifestFile);
@@ -147,10 +145,8 @@ public class LanceVersionRecoveryHandler {
   /**
    * Verify consistency between manifest files and version registry.
    *
-   * <p>Checks:
-   * - Registered versions have corresponding manifest files
-   * - Manifest files have corresponding registered versions
-   * - Manifest paths in registry match actual file locations
+   * <p>Checks: - Registered versions have corresponding manifest files - Manifest files have
+   * corresponding registered versions - Manifest paths in registry match actual file locations
    *
    * @param tableId Table identifier
    * @param tableLocation Lance table location
@@ -158,7 +154,8 @@ public class LanceVersionRecoveryHandler {
    */
   public VerificationResult verifyConsistency(String tableId, String tableLocation) {
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
-    Preconditions.checkArgument(StringUtils.isNotBlank(tableLocation), "Table location is required");
+    Preconditions.checkArgument(
+        StringUtils.isNotBlank(tableLocation), "Table location is required");
 
     Path versionsPath = Path.of(tableLocation, VERSIONS_DIR);
     List<ConsistencyIssue> issues = new ArrayList<>();
@@ -196,7 +193,9 @@ public class LanceVersionRecoveryHandler {
     if (Files.exists(versionsPath)) {
       try (Stream<Path> files = Files.list(versionsPath)) {
         List<Path> manifestFiles =
-            files.filter(p -> p.toString().endsWith(MANIFEST_EXTENSION)).collect(Collectors.toList());
+            files
+                .filter(p -> p.toString().endsWith(MANIFEST_EXTENSION))
+                .collect(Collectors.toList());
 
         for (Path manifestFile : manifestFiles) {
           Long version = extractVersionFromFileName(manifestFile.getFileName().toString());
@@ -228,10 +227,7 @@ public class LanceVersionRecoveryHandler {
     }
 
     boolean consistent = issues.isEmpty();
-    LOG.info(
-        "Consistency verification for table {}: {} issues found",
-        tableId,
-        issues.size());
+    LOG.info("Consistency verification for table {}: {} issues found", tableId, issues.size());
 
     return new VerificationResult(tableId, consistent, issues);
   }
@@ -239,11 +235,8 @@ public class LanceVersionRecoveryHandler {
   /**
    * Find unregistered versions that need to be registered.
    *
-   * <p>This finds manifest files that exist on disk but are not in the version registry.
-   * Useful for:
-   * - Recovery after registration failures
-   * - Manual version registration
-   * - Consistency repair
+   * <p>This finds manifest files that exist on disk but are not in the version registry. Useful
+   * for: - Recovery after registration failures - Manual version registration - Consistency repair
    *
    * @param tableId Table identifier
    * @param tableLocation Lance table location
@@ -251,7 +244,8 @@ public class LanceVersionRecoveryHandler {
    */
   public List<UnregisteredVersion> findUnregisteredVersions(String tableId, String tableLocation) {
     Preconditions.checkArgument(StringUtils.isNotBlank(tableId), "Table ID is required");
-    Preconditions.checkArgument(StringUtils.isNotBlank(tableLocation), "Table location is required");
+    Preconditions.checkArgument(
+        StringUtils.isNotBlank(tableLocation), "Table location is required");
 
     List<UnregisteredVersion> unregistered = new ArrayList<>();
 
@@ -278,10 +272,7 @@ public class LanceVersionRecoveryHandler {
         if (!registered) {
           unregistered.add(
               new UnregisteredVersion(
-                  tableId,
-                  version,
-                  manifestFile.toString(),
-                  Files.size(manifestFile)));
+                  tableId, version, manifestFile.toString(), Files.size(manifestFile)));
         }
       }
 
@@ -327,7 +318,12 @@ public class LanceVersionRecoveryHandler {
     private final List<String> cleanedPaths;
     private final String errorMessage;
 
-    private CleanupResult(String tableId, boolean success, int orphanCount, List<String> cleanedPaths, String errorMessage) {
+    private CleanupResult(
+        String tableId,
+        boolean success,
+        int orphanCount,
+        List<String> cleanedPaths,
+        String errorMessage) {
       this.tableId = tableId;
       this.success = success;
       this.orphanCount = orphanCount;
@@ -339,7 +335,8 @@ public class LanceVersionRecoveryHandler {
       return new CleanupResult(tableId, true, 0, new ArrayList<>(), null);
     }
 
-    public static CleanupResult success(String tableId, int orphanCount, List<String> cleanedPaths) {
+    public static CleanupResult success(
+        String tableId, int orphanCount, List<String> cleanedPaths) {
       return new CleanupResult(tableId, true, orphanCount, cleanedPaths, null);
     }
 
@@ -370,8 +367,7 @@ public class LanceVersionRecoveryHandler {
     @Override
     public String toString() {
       return String.format(
-          "CleanupResult{tableId=%s, success=%s, orphanCount=%d}",
-          tableId, success, orphanCount);
+          "CleanupResult{tableId=%s, success=%s, orphanCount=%d}", tableId, success, orphanCount);
     }
   }
 
@@ -464,7 +460,8 @@ public class LanceVersionRecoveryHandler {
     private final String manifestPath;
     private final long manifestSize;
 
-    public UnregisteredVersion(String tableId, long version, String manifestPath, long manifestSize) {
+    public UnregisteredVersion(
+        String tableId, long version, String manifestPath, long manifestSize) {
       this.tableId = tableId;
       this.version = version;
       this.manifestPath = manifestPath;
