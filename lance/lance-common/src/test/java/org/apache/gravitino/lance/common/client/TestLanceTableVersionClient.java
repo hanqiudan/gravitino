@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
 import org.apache.gravitino.lance.common.model.CreateTableVersionRequest;
 import org.apache.gravitino.lance.common.model.CreateTableVersionResponse;
 import org.junit.jupiter.api.Test;
@@ -45,7 +44,8 @@ class TestLanceTableVersionClient {
 
   @Test
   void testClientConstructionWithTimeouts() {
-    LanceTableVersionClient client = new LanceTableVersionClient("http://localhost:9101", 1000, 5000);
+    LanceTableVersionClient client =
+        new LanceTableVersionClient("http://localhost:9101", 1000, 5000);
     assertNotNull(client);
   }
 

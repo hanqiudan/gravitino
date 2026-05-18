@@ -71,7 +71,8 @@ class TestLanceBatchVersionRegistry {
             new LanceBatchVersionRegistry.BatchVersionEntry(
                 "catalog.schema.table1", "/path1", 1L, "append"));
 
-    LanceBatchVersionRegistry.BatchRegistryResult result = registry.registerBatch(entries, "batch-1");
+    LanceBatchVersionRegistry.BatchRegistryResult result =
+        registry.registerBatch(entries, "batch-1");
 
     assertTrue(result.isDisabled());
     assertEquals(0, result.getSuccessCount());
@@ -117,7 +118,7 @@ class TestLanceBatchVersionRegistry {
     assertEquals(2, result.getTotalCount());
     // Without server, all will fail with REGISTRATION_ERROR
     assertTrue(result.hasFailures());
-    assertFalse(result.isSuccesses());
+    assertFalse(result.isCompleteSuccess());
   }
 
   @Test
@@ -131,8 +132,7 @@ class TestLanceBatchVersionRegistry {
                 "catalog.schema.table1", "/path1", 11L, "append"));
 
     // Auto-generated batch ID
-    LanceBatchVersionRegistry.BatchRegistryResult result =
-        registry.registerBatch(entries, null);
+    LanceBatchVersionRegistry.BatchRegistryResult result = registry.registerBatch(entries, null);
 
     assertNotNull(result.getBatchId());
   }
@@ -154,44 +154,32 @@ class TestLanceBatchVersionRegistry {
     // Null table ID
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            new LanceBatchVersionRegistry.BatchVersionEntry(
-                null, "/path", 11L, "append"));
+        () -> new LanceBatchVersionRegistry.BatchVersionEntry(null, "/path", 11L, "append"));
 
     // Empty table ID
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            new LanceBatchVersionRegistry.BatchVersionEntry(
-                "", "/path", 11L, "append"));
+        () -> new LanceBatchVersionRegistry.BatchVersionEntry("", "/path", 11L, "append"));
 
     // Null table location
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            new LanceBatchVersionRegistry.BatchVersionEntry(
-                "table", null, 11L, "append"));
+        () -> new LanceBatchVersionRegistry.BatchVersionEntry("table", null, 11L, "append"));
 
     // Empty table location
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            new LanceBatchVersionRegistry.BatchVersionEntry(
-                "table", "", 11L, "append"));
+        () -> new LanceBatchVersionRegistry.BatchVersionEntry("table", "", 11L, "append"));
 
     // Invalid version (0)
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            new LanceBatchVersionRegistry.BatchVersionEntry(
-                "table", "/path", 0L, "append"));
+        () -> new LanceBatchVersionRegistry.BatchVersionEntry("table", "/path", 0L, "append"));
 
     // Invalid version (negative)
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            new LanceBatchVersionRegistry.BatchVersionEntry(
-                "table", "/path", -1L, "append"));
+        () -> new LanceBatchVersionRegistry.BatchVersionEntry("table", "/path", -1L, "append"));
   }
 
   @Test
@@ -210,8 +198,7 @@ class TestLanceBatchVersionRegistry {
   @Test
   void testBatchFailureToString() {
     LanceBatchVersionRegistry.BatchFailure failure =
-        new LanceBatchVersionRegistry.BatchFailure(
-            "table", 11L, "ERROR", "msg", false);
+        new LanceBatchVersionRegistry.BatchFailure("table", 11L, "ERROR", "msg", false);
 
     String str = failure.toString();
     assertTrue(str.contains("table"));
@@ -221,7 +208,7 @@ class TestLanceBatchVersionRegistry {
   @Test
   void testBatchRegistryResultDisabled() {
     LanceBatchVersionRegistry.BatchRegistryResult result =
-        LanceBatchVersionRegistry.BatchRegistryResult.disabled(5);
+        LanceBatchVersionRegistry.BatchRegistryResult.disabled();
 
     assertTrue(result.isDisabled());
     assertFalse(result.hasFailures());
@@ -235,16 +222,14 @@ class TestLanceBatchVersionRegistry {
     // Test all status methods with empty lists
     List<LanceBatchVersionRegistry.BatchFailure> failures = Collections.emptyList();
 
-    // Complete success (no failures, but no successes in this test context)
-    assertFalse(failures.isEmpty() && failures.isEmpty());
+    // Empty list means no failures
+    assertTrue(failures.isEmpty());
 
-    // Has failures
+    // Has failures - empty list means no failures
     assertFalse(!failures.isEmpty());
-
-    // Partial success would have both non-empty
-    assertFalse(!failures.isEmpty() && !failures.isEmpty());
   }
 
+  @SuppressWarnings("UnusedVariable")
   @Test
   void testManifestPathFormat() {
     // Manifest path format: tableLocation/_versions/version.manifest
@@ -253,10 +238,7 @@ class TestLanceBatchVersionRegistry {
 
     LanceBatchVersionRegistry.BatchVersionEntry entry =
         new LanceBatchVersionRegistry.BatchVersionEntry(
-            "catalog.schema.table",
-            "s3://bucket/tables/mytable",
-            11L,
-            "append");
+            "catalog.schema.table", "s3://bucket/tables/mytable", 11L, "append");
 
     // Path would be: s3://bucket/tables/mytable/_versions/11.manifest
     // Construction is internal, verified by call execution
@@ -282,6 +264,7 @@ class TestLanceBatchVersionRegistry {
     assertEquals("batch-123", result.getBatchId());
   }
 
+  @SuppressWarnings("UnusedVariable")
   @Test
   void testMetadataContainsBatchId() {
     // Metadata should contain batch_id, operation, engine, lance_version

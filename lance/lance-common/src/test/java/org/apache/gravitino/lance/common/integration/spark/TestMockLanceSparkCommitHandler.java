@@ -18,7 +18,6 @@
  */
 package org.apache.gravitino.lance.common.integration.spark;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -31,8 +30,7 @@ class TestMockLanceSparkCommitHandler {
 
   @Test
   void testHandlerConstructionEnabled() {
-    MockLanceSparkCommitHandler handler =
-        new MockLanceSparkCommitHandler("http://localhost:9101");
+    MockLanceSparkCommitHandler handler = new MockLanceSparkCommitHandler("http://localhost:9101");
 
     assertTrue(handler.isEnabled());
   }
@@ -73,7 +71,8 @@ class TestMockLanceSparkCommitHandler {
         new MockLanceSparkCommitHandler("http://localhost:9101", false, "test");
 
     // Should return null when disabled
-    assertNull(handler.registerVersion("catalog.schema.table", "/path/to/table", 1L, "create", "job-1"));
+    assertNull(
+        handler.registerVersion("catalog.schema.table", "/path/to/table", 1L, "create", "job-1"));
   }
 
   @Test
@@ -94,11 +93,7 @@ class TestMockLanceSparkCommitHandler {
     // Without running server, should return null (non-blocking)
     assertNull(
         handler.registerVersion(
-            "catalog.schema.table",
-            "s3://bucket/table",
-            11L,
-            "append",
-            "spark-app-123"));
+            "catalog.schema.table", "s3://bucket/table", 11L, "append", "spark-app-123"));
 
     // Write would succeed regardless
   }
@@ -128,7 +123,8 @@ class TestMockLanceSparkCommitHandler {
   @Test
   void testExampleUsageConstruction() {
     // Verify example usage class exists and can be referenced
-    MockLanceSparkCommitHandler.ExampleUsage examples = new MockLanceSparkCommitHandler.ExampleUsage();
+    MockLanceSparkCommitHandler.ExampleUsage examples =
+        new MockLanceSparkCommitHandler.ExampleUsage();
     assertNotNull(examples);
   }
 

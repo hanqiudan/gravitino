@@ -31,7 +31,6 @@ import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import org.apache.gravitino.lance.common.model.CreateTableVersionResponse;
@@ -160,23 +159,17 @@ class TestLanceVersionRecoveryHandler {
   void testCleanupOrphanManifestsValidation() {
     // Null table ID
     assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.cleanupOrphanManifests(null, "/path"));
+        IllegalArgumentException.class, () -> handler.cleanupOrphanManifests(null, "/path"));
 
     // Empty table ID
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.cleanupOrphanManifests("", "/path"));
+    assertThrows(IllegalArgumentException.class, () -> handler.cleanupOrphanManifests("", "/path"));
 
     // Null table location
     assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.cleanupOrphanManifests("table", null));
+        IllegalArgumentException.class, () -> handler.cleanupOrphanManifests("table", null));
 
     // Empty table location
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.cleanupOrphanManifests("table", ""));
+    assertThrows(IllegalArgumentException.class, () -> handler.cleanupOrphanManifests("table", ""));
   }
 
   @Test
@@ -268,24 +261,16 @@ class TestLanceVersionRecoveryHandler {
   @Test
   void testVerifyConsistencyValidation() {
     // Null table ID
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.verifyConsistency(null, "/path"));
+    assertThrows(IllegalArgumentException.class, () -> handler.verifyConsistency(null, "/path"));
 
     // Empty table ID
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.verifyConsistency("", "/path"));
+    assertThrows(IllegalArgumentException.class, () -> handler.verifyConsistency("", "/path"));
 
     // Null table location
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.verifyConsistency("table", null));
+    assertThrows(IllegalArgumentException.class, () -> handler.verifyConsistency("table", null));
 
     // Empty table location
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.verifyConsistency("table", ""));
+    assertThrows(IllegalArgumentException.class, () -> handler.verifyConsistency("table", ""));
   }
 
   @Test
@@ -338,23 +323,19 @@ class TestLanceVersionRecoveryHandler {
   void testFindUnregisteredVersionsValidation() {
     // Null table ID
     assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.findUnregisteredVersions(null, "/path"));
+        IllegalArgumentException.class, () -> handler.findUnregisteredVersions(null, "/path"));
 
     // Empty table ID
     assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.findUnregisteredVersions("", "/path"));
+        IllegalArgumentException.class, () -> handler.findUnregisteredVersions("", "/path"));
 
     // Null table location
     assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.findUnregisteredVersions("table", null));
+        IllegalArgumentException.class, () -> handler.findUnregisteredVersions("table", null));
 
     // Empty table location
     assertThrows(
-        IllegalArgumentException.class,
-        () -> handler.findUnregisteredVersions("table", ""));
+        IllegalArgumentException.class, () -> handler.findUnregisteredVersions("table", ""));
   }
 
   @Test
@@ -396,8 +377,7 @@ class TestLanceVersionRecoveryHandler {
             "message");
 
     assertEquals(
-        LanceVersionRecoveryHandler.ConsistencyIssue.Type.MISSING_MANIFEST_FILE,
-        issue.getType());
+        LanceVersionRecoveryHandler.ConsistencyIssue.Type.MISSING_MANIFEST_FILE, issue.getType());
     assertEquals("table", issue.getTableId());
     assertEquals(11L, issue.getVersion());
     assertEquals("message", issue.getMessage());

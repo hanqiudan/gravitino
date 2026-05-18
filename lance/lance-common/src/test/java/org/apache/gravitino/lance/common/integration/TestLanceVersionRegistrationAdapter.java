@@ -20,10 +20,10 @@ package org.apache.gravitino.lance.common.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -83,11 +83,7 @@ class TestLanceVersionRegistrationAdapter {
     // Should return null when disabled
     assertNull(
         adapter.registerVersion(
-            "catalog.schema.table",
-            "/path/to/table",
-            1L,
-            "create",
-            new HashMap<>()));
+            "catalog.schema.table", "/path/to/table", 1L, "create", new HashMap<>()));
   }
 
   @Test
@@ -96,13 +92,7 @@ class TestLanceVersionRegistrationAdapter {
         new LanceVersionRegistrationAdapter("http://localhost:9101", true, "test");
 
     // Should return null when table ID is null
-    assertNull(
-        adapter.registerVersion(
-            null,
-            "/path/to/table",
-            1L,
-            "create",
-            new HashMap<>()));
+    assertNull(adapter.registerVersion(null, "/path/to/table", 1L, "create", new HashMap<>()));
   }
 
   @Test
@@ -111,13 +101,7 @@ class TestLanceVersionRegistrationAdapter {
         new LanceVersionRegistrationAdapter("http://localhost:9101", true, "test");
 
     // Should return null when table ID is empty
-    assertNull(
-        adapter.registerVersion(
-            "",
-            "/path/to/table",
-            1L,
-            "create",
-            new HashMap<>()));
+    assertNull(adapter.registerVersion("", "/path/to/table", 1L, "create", new HashMap<>()));
   }
 
   @Test
@@ -127,12 +111,7 @@ class TestLanceVersionRegistrationAdapter {
 
     // Should return null when location is null
     assertNull(
-        adapter.registerVersion(
-            "catalog.schema.table",
-            null,
-            1L,
-            "create",
-            new HashMap<>()));
+        adapter.registerVersion("catalog.schema.table", null, 1L, "create", new HashMap<>()));
   }
 
   @Test
@@ -141,13 +120,7 @@ class TestLanceVersionRegistrationAdapter {
         new LanceVersionRegistrationAdapter("http://localhost:9101", true, "test");
 
     // Should return null when location is empty
-    assertNull(
-        adapter.registerVersion(
-            "catalog.schema.table",
-            "",
-            1L,
-            "create",
-            new HashMap<>()));
+    assertNull(adapter.registerVersion("catalog.schema.table", "", 1L, "create", new HashMap<>()));
   }
 
   @Test
@@ -158,23 +131,15 @@ class TestLanceVersionRegistrationAdapter {
     // Should return null when version is <= 0
     assertNull(
         adapter.registerVersion(
-            "catalog.schema.table",
-            "/path/to/table",
-            0L,
-            "create",
-            new HashMap<>()));
+            "catalog.schema.table", "/path/to/table", 0L, "create", new HashMap<>()));
 
     assertNull(
         adapter.registerVersion(
-            "catalog.schema.table",
-            "/path/to/table",
-            -1L,
-            "create",
-            new HashMap<>()));
+            "catalog.schema.table", "/path/to/table", -1L, "create", new HashMap<>()));
   }
 
   @Test
-  void testRegisterVersionWithJobId() {
+  void testRegisterVersionWithJobId() throws Exception {
     LanceVersionRegistrationAdapter adapter =
         new LanceVersionRegistrationAdapter("http://localhost:9101", true, "test");
 
@@ -191,21 +156,12 @@ class TestLanceVersionRegistrationAdapter {
 
     assertNull(
         adapter.registerVersion(
-            "catalog.schema.table",
-            tempDir.toString(),
-            1L,
-            "create",
-            "job-123",
-            properties));
+            "catalog.schema.table", tempDir.toString(), 1L, "create", "job-123", properties));
 
     // Test with null jobId (auto-generated)
     assertNull(
         adapter.registerVersion(
-            "catalog.schema.table",
-            tempDir.toString(),
-            2L,
-            "append",
-            properties));
+            "catalog.schema.table", tempDir.toString(), 2L, "append", properties));
   }
 
   @Test
@@ -253,8 +209,6 @@ class TestLanceVersionRegistrationAdapter {
     long version = 1L;
 
     // Expected: /path/to/table/_versions/1.manifest
-    String expectedEnd = "/_versions/1.manifest";
-
     // The adapter constructs the path internally
     // We can verify this through a successful registration call (with mock server)
     // For now, validate the format through the adapter behavior
@@ -264,11 +218,7 @@ class TestLanceVersionRegistrationAdapter {
     // This will fail to register, but we can check the logs for the path
     assertNull(
         adapter.registerVersion(
-            "catalog.schema.table",
-            tableLocation,
-            version,
-            "create",
-            new HashMap<>()));
+            "catalog.schema.table", tableLocation, version, "create", new HashMap<>()));
   }
 
   @Test
@@ -283,12 +233,7 @@ class TestLanceVersionRegistrationAdapter {
     // The actual metadata construction is internal
     assertNull(
         adapter.registerVersion(
-            "catalog.schema.table",
-            "/path",
-            1L,
-            "append",
-            "job-456",
-            properties));
+            "catalog.schema.table", "/path", 1L, "append", "job-456", properties));
   }
 
   @Test
@@ -301,7 +246,7 @@ class TestLanceVersionRegistrationAdapter {
     Files.writeString(manifestPath, content);
 
     // Expected size is the byte length of the content
-    long expectedSize = content.getBytes().length;
+    long expectedSize = content.getBytes(StandardCharsets.UTF_8).length;
 
     // Verify file exists and has correct size
     assertTrue(Files.exists(manifestPath));

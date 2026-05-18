@@ -46,12 +46,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Integration test for Lance Table Version REST API (Register Pattern).
  *
- * <p>Tests the new REST API endpoints:
- * - POST /lance/v1/table/{id}/version/create
- * - GET /lance/v1/table/{id}/version/latest
- * - GET /lance/v1/table/{id}/version/{version}
- * - GET /lance/v1/table/{id}/version/{version}/exists
- * - GET /lance/v1/table/{id}/version/list
+ * <p>Tests the new REST API endpoints: - POST /lance/v1/table/{id}/version/create - GET
+ * /lance/v1/table/{id}/version/latest - GET /lance/v1/table/{id}/version/{version} - GET
+ * /lance/v1/table/{id}/version/{version}/exists - GET /lance/v1/table/{id}/version/list
  */
 public class LanceTableVersionIT extends BaseIT {
 
